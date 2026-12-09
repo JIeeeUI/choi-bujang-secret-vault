@@ -16,7 +16,7 @@
 
 `aleph.config.json`의 `repoUrl`과 `publicAppUrl`은 이전 제출 묶음 방식의 자리표시자입니다. 1단계에서는 학생이 편집하지 않습니다. 2단계 이후 코딩 도구가 필요한 설정과 보호 기능을 단계별로 작성합니다. `npm run bundle`과 `bundle-notes.json`도 1단계의 세 걸음에는 포함되지 않습니다.
 
-로컬에서 가상 화면만 확인할 때는 `npm run build -- --local`을 사용합니다. 로컬 실행은 Vercel 배포나 심판 접수를 증명하지 않습니다. 저장소의 `src/attack-check.mjs`는 실제 배포가 된 뒤 `/data.json`을 비로그인으로 요청해 공개 가상 메모의 확인 표시를 읽습니다.
+로컬에서 가상 화면만 확인할 때는 `npm run build -- --local`을 사용합니다. 로컬 실행은 Vercel 배포나 심판 접수를 증명하지 않습니다. 저장소의 `src/attack-check.mjs`는 단계별 자기 점검입니다(현재 3단계: 로그인 없는 `/api/notes` 요청이 거부되는지 확인).
 
 ## 다음 단계의 코딩 도구에 전달할 규칙
 
@@ -34,7 +34,7 @@
 ### 알려진 약점 (아직 고치지 않음)
 
 - **`/api/notes`는 공개 주소입니다.** 로그인이나 접근 확인이 없어서 누구나 이 주소를 열면 메모 네 건을 읽을 수 있습니다. 데이터를 코드와 공개 파일 밖으로 옮기고 키를 서버에만 둔 것이지, 접근을 막은 것은 아닙니다. 다음 단계에서 로그인 확인을 추가해야 합니다.
-- `src/attack-check.mjs`는 아직 1단계용(공개 `/data.json` 확인)입니다. 2단계용으로 갱신하지 않았습니다.
+- (당시 기록) `src/attack-check.mjs`는 2단계 저장점에서 2단계용으로, 3단계에서 3단계용으로 갱신했습니다.
 - 위 내용은 직접 확인한 범위만 적었습니다. 심판의 판정이 아닙니다.
 
 ## 2단계 확인 절차: 가상 메모 문장이 남아 있는지 검색
@@ -72,3 +72,14 @@
 - 자기 점검: `src/attack-check.mjs`는 2단계용으로 갱신했습니다. 비로그인 `/data.json`에 메모 문장이 없는지, 비로그인 `/api/notes`가 아직 열려 있는지를 실제 요청으로 확인하고 요청이 실패하면 오류로 멈춥니다. 심판의 판정이 아닙니다.
 - 다시 실행: Vercel 환경변수를 넣고 재배포한 뒤, 제출 묶음은 변경을 커밋하고 `origin`이 GitHub 주소인 로컬 저장소에서 `npm run bundle`을 실행합니다. 이 묶음을 만들려면 `bundle-notes.json`(`explanation`)이 필요하며 커밋하지 않습니다.
 - 알려진 약점은 위 "알려진 약점"과 "2026-12-09 검색 결과"를 따릅니다. 옛 커밋과 옛 배포에 남은 과거 노출은 아직 해소되지 않았습니다.
+
+## 3단계 저장점: 진짜 로그인
+
+- **로그인 화면**: `public/index.html`이 공식 SDK `@supabase/supabase-js`의 `signInWithPassword`, `signOut`, `onAuthStateChange`로 이메일·비밀번호 로그인과 로그아웃을 처리합니다. 비밀번호나 JWT를 직접 만들지 않습니다. 로그인 실패 이유(예: `Invalid login credentials`)는 화면에 보여 줍니다. 화면 코드의 Project URL과 publishable key는 공개용 값입니다. 서버 전용 키는 화면과 Git에 없습니다.
+- **서버 검사**: 모든 자료 API는 `src/verify-login.mjs`(틀의 도우미, 수정하지 않음)의 `createLoginVerifier`로 `Authorization: Bearer` 토큰을 검사합니다. 토큰이 없거나 검사에 실패하면 401 `{"error":"UNAUTHORIZED"}`로 자료 없이 거부합니다. 사용자 ID는 검사된 토큰에서만 얻고, 브라우저가 보낸 `userId`·`role`은 읽지 않습니다. 서버 환경변수는 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`입니다.
+- **경로**: `GET /api/notes`(로그인 사용자의 메모 배열 `[{id,title,body}]`), `POST /api/notes`(`{id?,title,body}` → `{id}`, `id`가 UUID가 아니면 400, 없으면 서버가 생성), `GET·PUT·DELETE /api/notes/:id`(한 건 `{id,title,body}`, 지운 뒤 GET은 404). 추가할 때 검사된 사용자 ID를 `owner_id`로 저장합니다. 표의 `content` 칸이 API의 `body`입니다. 같은 경로를 `aleph.config.json`의 `allowedRoutes`에 적었습니다.
+- **발급자 정보**: `aleph.config.json`의 `identityProvider`에 `issuer`(`…supabase.co/auth/v1`), `audience`(`authenticated`), `jwksUrl`을 적었습니다. 비밀 키는 없습니다. `step`은 3입니다.
+- **직접 확인한 것(2026-12-09)**: 로그인 없는 GET·POST·한 건 GET·DELETE와 변조 토큰은 모두 401 JSON, `/data.json`은 404입니다. 임시 시험 계정 A로 화면에서 로그인해 메모를 추가·수정·삭제하고, 로그아웃하면 목록이 사라지고 로그인 폼이 나타나며, 틀린 비밀번호는 `Invalid login credentials`를 보여 주는 것을 확인했습니다. 시험 계정은 지웠습니다. 심판의 판정이 아닙니다.
+- **알려진 약점(4단계 과제)**: 로그인만 확인하고 **소유자는 확인하지 않습니다.** `GET·PUT·DELETE /api/notes/:id`는 로그인한 누구든 다른 사람(B)이 만든 메모의 `id`를 알면 읽고 고치고 지울 수 있습니다. 목록은 본인 메모만 돌려주지만 한 건 경로는 그렇지 않습니다. B의 타인 메모 접근 시험은 4단계에서 기록합니다. 표의 가상 메모 4건은 `owner_id`가 비어 있어 아무 사용자의 목록에도 나오지 않습니다.
+- **여전히 남은 약점**: 옛 커밋 `5e44306`과 옛 배포 `…-6ynxzhzac-jieui.vercel.app/data.json`에 2단계 이전의 가상 메모가 남아 있어 과거 노출은 해소되지 않았습니다. Vercel 배포 보호도 꺼져 있습니다.
+- **다시 실행**: Vercel 환경변수 두 개를 넣고 재배포한 뒤, Supabase에서 이메일·비밀번호 사용자를 만들어 `/`에서 로그인합니다. 제출 묶음은 로컬 git이 동작하는 PC에서 `bundle-notes.json`을 만든 뒤 `npm run bundle`로 만듭니다(이 환경에서는 로컬 git 쓰기가 막혀 실행하지 못했습니다).
