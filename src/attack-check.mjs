@@ -1,7 +1,8 @@
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
-export async function runAttackChecks(config) {
-  if (config.step !== 1) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
+const MEMO_PHRASE = '실습용 가상';
+
+function appUrl(config) {
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -12,20 +13,60 @@ export async function runAttackChecks(config) {
       || app.pathname !== '/' || app.hostname.endsWith('.example')) {
     throw new Error('aleph.config.json의 실제 배포 주소를 먼저 넣어 주세요.');
   }
-  if (typeof config.sampleMarker !== 'string' || !config.sampleMarker) throw new Error('가상 메모의 확인 표시를 넣어 주세요.');
-  const response = await fetch(new URL('/data.json', app), {
-    redirect: 'error', signal: AbortSignal.timeout(10000),
-  });
-  let visible = false;
-  if (response.ok) {
+  return app;
+}
+
+async function request(app, path) {
+  try {
+    const response = await fetch(new URL(path, app), {
+      redirect: 'error', signal: AbortSignal.timeout(10000),
+      headers: { Accept: 'application/json' },
+    });
+    return { status: response.status, text: await response.text() };
+  } catch {
+    return { status: 0, text: '' };
+  }
+}
+
+export async function runAttackChecks(config) {
+  if (config.step !== 1 && config.step !== 2) {
+    throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
+  }
+  const app = appUrl(config);
+  if (config.step === 1) {
+    if (typeof config.sampleMarker !== 'string' || !config.sampleMarker) throw new Error('가상 메모의 확인 표시를 넣어 주세요.');
+    const { status, text } = await request(app, '/data.json');
+    let visible = false;
     try {
-      const data = await response.json();
-      visible = data?.sampleMarker === config.sampleMarker && Array.isArray(data.notes)
-        && data.notes.length > 0;
+      const data = JSON.parse(text);
+      visible = data?.sampleMarker === config.sampleMarker && Array.isArray(data.notes) && data.notes.length > 0;
     } catch {
       // A non-JSON response is a failed check, not a successful deployment.
     }
+    return [{ attackId: 'anonymous_note_read', expected: '비로그인 화면에서 가상 메모를 확인',
+      observed: visible ? '비로그인 요청에서 공개 가상 메모 확인 표시가 보임' : `비로그인 요청에서 확인 표시가 보이지 않음 (HTTP ${status})` }];
   }
-  return [{ attackId: 'anonymous_note_read', expected: '비로그인 화면에서 가상 메모를 확인',
-    observed: visible ? '비로그인 요청에서 공개 가상 메모 확인 표시가 보임' : `비로그인 요청에서 확인 표시가 보이지 않음 (HTTP ${response.status})` }];
+  // 2단계: 공개 data.json에는 메모가 없어야 하고, 공개 API는 아직 열려 있다.
+  const data = await request(app, '/data.json');
+  const notes = await request(app, '/api/notes');
+  let apiNotes = 0;
+  try {
+    const body = JSON.parse(notes.text);
+    if (Array.isArray(body?.notes)) apiNotes = body.notes.length;
+  } catch {
+    // Not JSON: counted as zero notes.
+  }
+  if (data.status === 0 || notes.status === 0) {
+    throw new Error('배포 주소에 요청을 보내지 못했습니다. 네트워크를 확인하고 다시 실행해 주세요. 실행하지 못한 점검은 통과로 기록하지 않습니다.');
+  }
+  const dataLeak = data.text.includes(MEMO_PHRASE);
+  return [
+    { attackId: 'public_data_json_has_no_notes',
+      expected: '비로그인 /data.json에 가상 메모 문장이 없음',
+      observed: dataLeak ? `비로그인 /data.json에서 메모 문장이 보임 (HTTP ${data.status})`
+        : `비로그인 /data.json에서 메모 문장이 보이지 않음 (HTTP ${data.status})` },
+    { attackId: 'anonymous_api_notes_read',
+      expected: '비로그인 /api/notes 요청은 아직 막혀 있지 않음(알려진 약점)',
+      observed: `비로그인 /api/notes 요청 HTTP ${notes.status}, 읽힌 메모 ${apiNotes}건` },
+  ];
 }
