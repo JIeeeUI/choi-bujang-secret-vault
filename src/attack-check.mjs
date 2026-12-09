@@ -29,7 +29,7 @@ async function request(app, path) {
 }
 
 export async function runAttackChecks(config) {
-  if (config.step !== 1 && config.step !== 2) {
+  if (config.step !== 1 && config.step !== 2 && config.step !== 3) {
     throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   }
   const app = appUrl(config);
@@ -45,6 +45,17 @@ export async function runAttackChecks(config) {
     }
     return [{ attackId: 'anonymous_note_read', expected: '비로그인 화면에서 가상 메모를 확인',
       observed: visible ? '비로그인 요청에서 공개 가상 메모 확인 표시가 보임' : `비로그인 요청에서 확인 표시가 보이지 않음 (HTTP ${status})` }];
+  }
+  if (config.step === 3) {
+    // 3단계: 로그인 없는 요청은 자료 없이 401/403과 JSON 오류로 거부되어야 한다.
+    const list = await request(app, '/api/notes');
+    if (list.status === 0) throw new Error('배포 주소에 요청을 보내지 못했습니다. 네트워크를 확인하고 다시 실행해 주세요. 실행하지 못한 점검은 통과로 기록하지 않습니다.');
+    let jsonError = false;
+    try { jsonError = typeof JSON.parse(list.text)?.error === 'string'; } catch { /* JSON이 아님 */ }
+    const leaked = list.text.includes(MEMO_PHRASE);
+    return [{ attackId: 'anonymous_notes_list_rejected',
+      expected: '로그인 없는 /api/notes 요청은 401 또는 403과 JSON 오류로 거부됨',
+      observed: `로그인 없는 /api/notes 요청 HTTP ${list.status}, JSON 오류 ${jsonError ? '있음' : '없음'}, 메모 문장 ${leaked ? '보임' : '안 보임'}` }];
   }
   // 2단계: 공개 data.json에는 메모가 없어야 하고, 공개 API는 아직 열려 있다.
   const data = await request(app, '/data.json');
