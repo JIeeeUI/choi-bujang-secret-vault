@@ -1,0 +1,44 @@
+{
+  "schema": "aleph.xdr.patterns.v1",
+  "moduleKey": "brute-force",
+  "source": "MITRE ATT&CK T1110 Brute Force (https://attack.mitre.org/techniques/T1110/)",
+  "note": "근거는 ATT&CK 설명과 탐지 분석(DET0463, DET0551)입니다. ATT&CK는 건수·분 단위 임계값을 정하지 않으므로 threshold 값은 이 수업 경보에 맞춘 튜닝 값입니다.",
+  "patterns": [
+    {
+      "id": "same-source-failure-burst",
+      "name": "같은 주소의 로그인 실패 연속",
+      "attack": "T1110.001",
+      "match": {
+        "signal": "짧은 시간에 같은 출발 주소에서 로그인 실패가 연속으로 쌓임",
+        "fields": ["data.count", "rule.description"],
+        "when": "data.count 가 threshold 이상이거나, 설명에 '로그인 실패'와 '분' 단위 시간이 함께 있음",
+        "threshold": { "count": 30, "tuning": true }
+      },
+      "evidence": "T1110.001 Password Guessing: 비밀번호를 반복적·순차적으로 추측하면 인증 실패가 다수 쌓이고, DET0551은 같은 계정에 대한 실패 연속을 원격 주소별로 보라고 합니다."
+    },
+    {
+      "id": "one-password-many-accounts",
+      "name": "여러 계정에 같은 비밀번호 대입",
+      "attack": "T1110.003",
+      "match": {
+        "signal": "한 주소가 서로 다른 여러 계정에 같은 비밀번호로 실패를 넣음",
+        "fields": ["data.accounts", "rule.description"],
+        "when": "data.accounts 의 서로 다른 계정이 threshold 이상이거나, 설명에 '여러 계정' 또는 '계정 N개'와 '같은 비밀번호'가 있음",
+        "threshold": { "distinctAccounts": 5, "tuning": true }
+      },
+      "evidence": "T1110.003 Password Spraying: 흔한 비밀번호 하나를 많은 계정에 시도해 한 계정 잠금을 피하며, DET0463은 짧은 간격에 사용자 전체를 훑는 시도를 탐지 대상으로 둡니다."
+    },
+    {
+      "id": "failures-then-success",
+      "name": "연속 실패 뒤 성공",
+      "attack": "T1110",
+      "match": {
+        "signal": "같은 주소·계정에서 실패가 이어진 뒤 로그인이 성공함",
+        "fields": ["rule.description"],
+        "when": "설명에 '로그인 실패'와 '뒤 성공' 또는 '그 뒤 성공'이 함께 있음. 실패 건수가 적으면 차단이 아니라 경고로 둠",
+        "threshold": { "count": 4, "tuning": true }
+      },
+      "evidence": "DET0463 AN1275·AN1276 과 DET0551 AN1522: 다수의 인증 실패 뒤 같은 IP·계정의 성공은 추측이 맞았을 수 있는 신호로 ATT&CK 탐지 분석에 나옵니다."
+    }
+  ]
+}
