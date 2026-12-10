@@ -93,4 +93,15 @@
 - **화면 확인**: 로그인한 사용자 화면은 `/api/notes`만 쓰므로 목록에는 본인 메모만 보입니다.
 - **시험 계정**: A·B는 Supabase Auth에 만든 `example.com` 시험 계정입니다. 비밀번호는 기록하지 않았고 대시보드에서 재설정해 쓰세요.
 - **다시 실행**: 위 SQL(소유자 연결 → RLS)은 학습용이며 파일은 이 저장소 밖에 있습니다. 제출 묶음은 로컬 git이 되는 곳에서 `bundle-notes.json`을 만든 뒤 `npm run bundle`로 만듭니다.
-- **여전히 남은 약점**: 옛 커밋 `5e44306`과 옛 배포 `…-6ynxzhzac-jieui.vercel.app/data.json`에 2단계 이전 가상 메모가 남아 과거 노출은 해소되지 않았습니다. Vercel 배포 보호는 꺼져 있습니다. `src/attack-check.mjs`는 로그인 계정이 필요한 A/B 교차 시험을 자동으로 하지 않고 비로그인 거부만 점검합니다. 5단계(자료 요청을 서버 한곳으로 모음)는 아직 하지 않았습니다.
+- **여전히 남은 약점(4단계 시점 기록)**: 옛 커밋 `5e44306`과 옛 배포에 2단계 이전 가상 메모가 남아 과거 노출은 해소되지 않았습니다. 5단계 절을 참고하세요.
+
+## 5단계 저장점: 자료 요청을 서버 한곳으로 모음
+
+- **브라우저의 직접 자료 호출**: 점검 결과 **없음**이었습니다. 화면은 Supabase를 로그인(Auth)에만 썼고 자료는 `/api/notes`로만 불렀습니다.
+- **직접 권한 회수(학습용 SQL, 공개 저장소에는 두지 않음)**: `public.aleph_defense_notes` 한 테이블만 `REVOKE ALL PRIVILEGES … FROM PUBLIC, anon, authenticated`했고 서버 키 역할(`service_role`)에만 권한을 남겼습니다. 4단계의 RLS와 정책은 그대로 둡니다. 적용 전에는 `authenticated`에 DELETE·INSERT·SELECT·UPDATE가 있었고, 적용 후 `information_schema.role_table_grants`와 `has_table_privilege` 모두 anon·authenticated는 권한 없음(전부 false), RLS는 켜짐입니다.
+- **서버 함수 한곳**: 브라우저는 `/api/notes`, `/api/notes/:id`, `/api/auth/login`, `/api/auth/refresh`만 부릅니다. 자료 API의 로그인·소유자 검사와 서버 전용 설정(`SUPABASE_URL`, `SUPABASE_SECRET_KEY`)은 그대로입니다.
+- **원본 자료 주소**: `aleph.config.json`의 `originalApiUrl`에 쿼리 없는 HTTPS 경로 `https://ysbgqvzoytukamphdbkl.supabase.co/rest/v1/aleph_defense_notes`를 적었습니다. `step`은 5입니다. `allowedRoutes`는 자료 API 다섯 경로 그대로이며, 로그인 전 입구인 `/api/auth/*`는 넣지 않았습니다.
+- **가점(공개 키 제거)**: `public/index.html`에는 Supabase 주소나 `sb_publishable_…` 키가 없습니다. 로그인은 `api/auth/login.js`가 공식 SDK의 `signInWithPassword`를 서버에서 호출해 토큰을 돌려주고, `api/auth/refresh.js`가 만료 토큰을 갱신합니다. 화면은 토큰을 `sessionStorage`에 두고 요청마다 `Authorization` 헤더로 보냅니다. 로그인 실패 이유는 그대로 화면에 보입니다. 이 구조의 한계: 로그아웃은 화면의 토큰을 지울 뿐 이미 발급된 토큰을 서버에서 폐기하지 않아 만료(기본 1시간)까지 유효하고, `/api/auth/login`은 비밀번호를 맞혀 보는 요청을 받는 공개 입구라 속도 제한은 Supabase에 맡깁니다.
+- **직접 확인한 것(2026-12-10, 시험 계정 A·B)**: 앱: A는 서버 함수로 자기 메모를 읽고 추가·수정·삭제하며(화면에서도 확인), B가 A의 메모를 읽으면 404, 로그인 없는 요청은 401 JSON입니다. 원본 직접 요청: 공개 키만으로는 401(`42501`), A의 토큰과 공개 키로 직접 조회·수정하면 403(`42501`)입니다. 심판의 판정이 아닙니다.
+- **여전히 남은 약점**: 옛 커밋 `5e44306`과 옛 배포 `…-6ynxzhzac-jieui.vercel.app/data.json`에 2단계 이전 가상 메모가 남아 있어 과거 노출은 해소되지 않았습니다. Vercel 배포 보호는 꺼져 있습니다. 시험 계정 A·B는 `example.com` 가상 계정입니다.
+- **다시 실행**: 위 SQL은 이 저장소 밖에 있습니다. 제출 묶음은 로컬 git이 되는 곳에서 `bundle-notes.json`을 만든 뒤 `npm run bundle`로 만듭니다. 원본 직접 요청 점검까지 자동으로 보려면 `SUPABASE_PUBLISHABLE_KEY` 환경변수를 주고 실행합니다.
