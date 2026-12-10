@@ -1,0 +1,56 @@
+{
+  "schema": "aleph.xdr.patterns.v1",
+  "moduleKey": "web-injection",
+  "source": "MITRE ATT&CK T1190 Exploit Public-Facing Application (https://attack.mitre.org/techniques/T1190/)",
+  "note": "근거는 ATT&CK T1190 설명·사례·탐지 분석(DET0080)입니다. ATT&CK는 반복 횟수 기준을 정하지 않으므로 threshold 값은 이 수업 경보에 맞춘 튜닝 값입니다.",
+  "patterns": [
+    {
+      "id": "sql-injection-repeat",
+      "name": "요청 인자 안의 SQL 구문",
+      "attack": "T1190",
+      "match": {
+        "signal": "같은 주소에서 요청 인자에 이어 붙인 SQL 구문 표기가 반복됨",
+        "fields": ["rule.description", "data.url", "data.count"],
+        "when": "설명에 SQL 구문·표식·표기 또는 데이터베이스 조회 이어 붙이기가 있거나 주소의 인자에 UNION SELECT, OR 1=1 같은 구문이 있고, data.count 가 threshold 이상",
+        "threshold": { "count": 8, "tuning": true }
+      },
+      "evidence": "T1190 사례에서 APT39·Agrius 가 SQL 주입으로 외부 공개 웹 앱에 초기 침투했다고 기록합니다."
+    },
+    {
+      "id": "script-tag-repeat",
+      "name": "요청 인자 안의 스크립트 태그",
+      "attack": "T1190",
+      "match": {
+        "signal": "같은 주소에서 요청 인자에 스크립트 삽입 표기가 반복됨",
+        "fields": ["rule.description", "data.url", "data.count"],
+        "when": "설명에 스크립트 삽입·표식·태그가 있거나 주소의 인자에 <script, javascript: 가 있고, data.count 가 threshold 이상",
+        "threshold": { "count": 8, "tuning": true }
+      },
+      "evidence": "T1190 은 웹 앱의 흔한 취약점 기준으로 OWASP Top 10·CWE Top 25 를 가리키며, 스크립트 삽입은 그 흔한 웹 취약점 범주입니다(ATT&CK 페이지가 직접 예로 든 것은 아니라 근거가 가장 약함)."
+    },
+    {
+      "id": "path-traversal-repeat",
+      "name": "경로 거슬러 올라가기(../) 반복",
+      "attack": "T1190",
+      "match": {
+        "signal": "같은 주소에서 경로를 여러 단계 거슬러 올라가는 표기가 반복됨",
+        "fields": ["rule.description", "data.url", "data.count"],
+        "when": "설명에 경로 거슬러 올라가기·경로 이탈가 있거나 주소에 ../ 가 두 번 이상 연달아 있고, data.count 가 threshold 이상",
+        "threshold": { "count": 8, "tuning": true }
+      },
+      "evidence": "T1190 사례에서 APT41 이 디렉터리 이동(directory traversal) 취약점을 이용해 초기 침투했다고 기록합니다."
+    },
+    {
+      "id": "command-separator-repeat",
+      "name": "명령 구분자 주입",
+      "attack": "T1190",
+      "match": {
+        "signal": "같은 주소에서 요청 인자에 명령 구분자 표기가 반복됨",
+        "fields": ["rule.description", "data.url", "data.count"],
+        "when": "설명에 명령 구분자가 있거나 주소의 인자에 ; 뒤 셸 명령이 있고, data.count 가 threshold 이상",
+        "threshold": { "count": 8, "tuning": true }
+      },
+      "evidence": "T1190 사례에서 Ivanti Connect Secure 취약점이 명령 주입(command injection)으로 이어진 캠페인을 기록합니다."
+    }
+  ]
+}
