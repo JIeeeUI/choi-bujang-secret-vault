@@ -3,8 +3,8 @@ import { createClient } from '@supabase/supabase-js';
 import { createLoginVerifier } from '../src/verify-login.mjs';
 import config from '../aleph.config.json' with { type: 'json' };
 
-// 3단계: 로그인한 사용자만 가상 메모를 다룹니다. 키는 서버 환경변수에서만 읽고
-// 응답·로그에 넣지 않습니다. 소유자 검사는 아직 없습니다(4단계 과제, README 참고).
+// 3~4단계: 로그인한 사용자만 자기 가상 메모를 다룹니다. 키는 서버 환경변수에서만 읽고
+// 응답·로그에 넣지 않습니다. 추가할 때 owner_id는 검증된 사용자 ID로만 저장하고 본문의 값은 읽지 않습니다.
 const TABLE = 'aleph_defense_notes';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
