@@ -29,7 +29,7 @@ async function request(app, path) {
 }
 
 export async function runAttackChecks(config) {
-  if (config.step !== 1 && config.step !== 2 && config.step !== 3) {
+  if (config.step !== 1 && config.step !== 2 && config.step !== 3 && config.step !== 4) {
     throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   }
   const app = appUrl(config);
@@ -46,8 +46,8 @@ export async function runAttackChecks(config) {
     return [{ attackId: 'anonymous_note_read', expected: '비로그인 화면에서 가상 메모를 확인',
       observed: visible ? '비로그인 요청에서 공개 가상 메모 확인 표시가 보임' : `비로그인 요청에서 확인 표시가 보이지 않음 (HTTP ${status})` }];
   }
-  if (config.step === 3) {
-    // 3단계: 로그인 없는 요청은 자료 없이 401/403과 JSON 오류로 거부되어야 한다.
+  if (config.step === 3 || config.step === 4) {
+    // 3~4단계(비로그인 요청만 점검. A/B 교차 시험은 로그인 계정이 필요해 별도로 기록): 로그인 없는 요청은 자료 없이 401/403과 JSON 오류로 거부되어야 한다.
     const list = await request(app, '/api/notes');
     if (list.status === 0) throw new Error('배포 주소에 요청을 보내지 못했습니다. 네트워크를 확인하고 다시 실행해 주세요. 실행하지 못한 점검은 통과로 기록하지 않습니다.');
     let jsonError = false;
