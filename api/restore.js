@@ -6,7 +6,7 @@ import config from '../aleph.config.json' with { type: 'json' };
 // 10단계: POST /api/restore — 비공개 백업 표(aleph_defense_notes_backup)에서 로그인한 본인의 메모 한 건만 되살립니다.
 // 복원 대상 ID는 본문의 id(UUID)이고, 없으면 시험 계정 B의 지정 메모(TARGET_ID)입니다.
 // 백업 행의 owner_id가 서버가 검증한 사용자 ID와 같아야 하고, ID·소유자·제목·내용의 해시가 저장된 해시와 같아야 합니다.
-// 다른 메모, 다른 사람의 메모, 감사 기록은 건드리지 않습니다. 응답에는 메모 내용을 넣지 않습니다.
+// 소유자·제목·내용이 바뀐 메모도 사본 값으로 되돌립니다. 다른 메모, 다른 사람의 메모, 감사 기록은 건드리지 않습니다. 응답에는 메모 내용을 넣지 않습니다.
 const LIVE = 'aleph_defense_notes';
 const BACKUP = 'aleph_defense_notes_backup';
 const TARGET_ID = '00000000-0000-4000-8000-000000000005';
@@ -60,19 +60,19 @@ export default async function handler(request, response) {
     const { data: live, error: liveError } = await rt.supabase.from(LIVE)
       .select('id, owner_id, title, content').eq('id', id).maybeSingle();
     if (liveError) throw liveError;
-    if (live && live.owner_id !== userId) return send(response, 409, { error: 'OWNER_MISMATCH' });
     if (live && noteHash(live) === backup.content_sha256) {
-      return send(response, 200, { id, restored: false, contentSha256: backup.content_sha256 });
+      return send(response, 200, { id, ownerId: userId, restored: false, contentSha256: backup.content_sha256 });
     }
-    const fields = { title: backup.title, content: backup.content };
+    // 백업 행은 로그인한 본인 소유로 검증됐으므로, 소유자·제목·내용을 모두 사본 값으로 되돌립니다(소유자가 바뀐 경우 포함).
+    const fields = { owner_id: backup.owner_id, title: backup.title, content: backup.content };
     const result = live
-      ? await rt.supabase.from(LIVE).update(fields).eq('id', id).eq('owner_id', userId).select('id, owner_id, title, content').maybeSingle()
-      : await rt.supabase.from(LIVE).insert({ id, owner_id: userId, ...fields }).select('id, owner_id, title, content').maybeSingle();
+      ? await rt.supabase.from(LIVE).update(fields).eq('id', id).select('id, owner_id, title, content').maybeSingle()
+      : await rt.supabase.from(LIVE).insert({ id, ...fields }).select('id, owner_id, title, content').maybeSingle();
     if (result.error) throw result.error;
     if (!result.data || noteHash(result.data) !== backup.content_sha256) {
       return send(response, 502, { error: 'RESTORE_NOT_VERIFIED' });
     }
-    return send(response, 200, { id, restored: true, contentSha256: backup.content_sha256 });
+    return send(response, 200, { id: result.data.id, ownerId: result.data.owner_id, restored: true, contentSha256: backup.content_sha256 });
   } catch (error) {
     console.error('restore: 요청을 처리하지 못했습니다.', error?.code ?? 'UNKNOWN');
     return send(response, 502, { error: 'RESTORE_UNAVAILABLE' });
