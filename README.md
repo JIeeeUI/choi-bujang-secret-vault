@@ -127,3 +127,11 @@
 - **`allowedRoutes`**: 판정기가 허용하는 `GET·PUT·DELETE /api/notes/:id`만 남겼습니다. 목록 `GET /api/notes`와 `POST /api/notes`는 판정기 규칙상 거부되는 경로라 뺐습니다. 이 판정기는 아직 실제 자료 API 앞에 연결되지 않았습니다.
 - **자료 API 소유자 확인(제작 3)**: `api/notes/[id].js`는 4단계부터 검증된 사용자 ID와 저장된 `owner_id`를 다시 대조하고 남의 메모는 404로 거부합니다. 요청 본문의 `role`·`owner_id`는 믿지 않습니다. 이번 단계에서 API는 고치지 않았습니다.
 - 확인: `npm run decider:test`. 이 환경에서는 npm을 돌리지 못했고, 같은 로직을 임시로 실행해 자기 메모 읽기 allow, 전체 목록 deny, 공지 쓰기 deny, 강사 자료 deny, 알 수 없는 경로 deny, 복합 이상 step_up, 미등록 기기 deny를 확인했습니다. 가상 요청 연습이며 심판 판정이 아닙니다.
+
+## 9단계 저장점: 도플갱어를 찾고 권한을 거둡니다
+
+- `src/detect.mjs`의 `detect(events)`는 사건마다 `at`·`method`·`identity.sub` 세 값만 읽습니다. `method`가 `GET`이 아니거나 `sub`·`at`이 형식에 맞지 않는 사건은 세지 않습니다. 네트워크·기기·지역 값은 쓰지 않고, 메모 내용·토큰·실명은 저장하거나 출력하지 않습니다.
+- 규칙 `burst_read`: 같은 `identity.sub`의 `GET`이 어느 10분 구간(처음과 마지막 사건의 시각 차가 10분 이하)에서든 120건을 **넘으면** `{action:'propose_revocation', reasonCode:'burst_read', subject}` 세 키만 돌려줍니다. 정확히 120건, 10분 밖으로 흩어진 조회, 사용자별로 나누면 120건 이하인 조회는 `{action:'observe'}`입니다. 여러 사용자가 걸리면 `sub` 이름순 첫 사용자를 돌려줍니다.
+- 이 함수는 회수 제안만 만듭니다. 회수 API나 기기 권한 변경은 만들지 않았고, 판정기 `src/decider.mjs`와 응답 형식은 바꾸지 않았습니다. 운영 엔진이 이 제안을 집행하는 경로는 이 저장소에서 연결하지 않았습니다.
+- `aleph.config.json`의 `step`은 9입니다.
+- 확인: `npm run detect:test`. 이 환경에서는 npm을 돌리지 못했고, 같은 로직을 임시로 실행해 연습 사건 6개(30건·120건 observe, 121건·200건 propose_revocation, 사용자 둘 각 100건·10분 밖으로 흩어진 200건 observe)가 기대와 같음을 확인했습니다. 가상 사건 연습이며 심판 판정이 아닙니다.
