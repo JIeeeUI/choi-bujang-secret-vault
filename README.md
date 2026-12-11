@@ -119,3 +119,11 @@
 - 추가 확인이 끝난 요청(`stepUp.verified`가 true이고 나이가 0~900초)은 `allow`입니다. 이 값만으로 확인 요청을 건너뛰지는 않습니다.
 - 확인 순서: `npm run decider:test`(6단계 두 건과 복합 이상·재확인 두 건), `npm run fixture:7`(정상 allow, 복합 이상 step_up). 가상 요청 연습이며 심판 판정이 아닙니다.
 - 제공 엔진의 재로그인 시각 확인 계약은 확인하지 못했습니다. 실제 자료 차단과 새 로그인 뒤 허용은 미실행입니다. 이 환경에서는 npm 명령을 돌리지 못했고, 같은 로직을 임시로 실행해 정상 allow, 복합 이상 step_up, 재확인 allow, 지역만 바뀐 요청 allow, 미등록 기기 deny를 확인했습니다.
+
+## 8단계 저장점: 자료마다 갈 수 있는 구역을 나눕니다
+
+- **자원 구분(제작 1)**: 메모는 서비스 `notes`의 `/notes/:id`, 반 공지는 공지 서비스의 읽기 경로, 강사 자료는 강사 서비스로 나눕니다. 기존 자료와 `/api/notes` 주소, 화면 메뉴는 바꾸지 않았습니다.
+- **판정기 구역 규칙(제작 2)**: `src/decider.mjs`에 `zone_notes`, `zone_notices_read_only`, `zone_instructor_deny`, `zone_unknown_deny`를 추가했습니다. 6·7단계 규칙은 그대로 먼저 적용합니다. 메모는 자료 ID 하나를 고르는 `GET·PUT·DELETE /notes/:id`만 허용하고, ID 없는 전체 목록 경로와 알 수 없는 경로는 `resource_not_allowed`로 거부합니다. 반 공지는 GET만 허용하고 쓰기(POST·PUT·PATCH·DELETE)는 `notice_read_only`로 거부합니다. 강사 자료는 `instructor_resource_denied`로 모두 거부합니다. 요청에 역할이 없으므로 강사의 공지 수정은 판정기가 아니라 서버의 관리 경로에서 처리해야 하며, 이 저장소에는 아직 그런 경로가 없습니다. 쿼리는 기능 선택에 쓰지 않고, 메모 ID 형식은 UUID로 좁히지 않습니다. 서비스 이름이 공지·강사 계열이 아닌 요청은 모두 거부됩니다.
+- **`allowedRoutes`**: 판정기가 허용하는 `GET·PUT·DELETE /api/notes/:id`만 남겼습니다. 목록 `GET /api/notes`와 `POST /api/notes`는 판정기 규칙상 거부되는 경로라 뺐습니다. 이 판정기는 아직 실제 자료 API 앞에 연결되지 않았습니다.
+- **자료 API 소유자 확인(제작 3)**: `api/notes/[id].js`는 4단계부터 검증된 사용자 ID와 저장된 `owner_id`를 다시 대조하고 남의 메모는 404로 거부합니다. 요청 본문의 `role`·`owner_id`는 믿지 않습니다. 이번 단계에서 API는 고치지 않았습니다.
+- 확인: `npm run decider:test`. 이 환경에서는 npm을 돌리지 못했고, 같은 로직을 임시로 실행해 자기 메모 읽기 allow, 전체 목록 deny, 공지 쓰기 deny, 강사 자료 deny, 알 수 없는 경로 deny, 복합 이상 step_up, 미등록 기기 deny를 확인했습니다. 가상 요청 연습이며 심판 판정이 아닙니다.
