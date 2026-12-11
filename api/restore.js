@@ -68,6 +68,13 @@ export default async function handler(request, response) {
     if (live && noteHash(live) === backup.content_sha256) {
       return send(response, 200, restoreBody(id, userId, backup.content_sha256, false));
     }
+    // 실행 전 미리보기: body.dryRun === true이면 복원할 버전(해시)과 바뀔 항목만 보여 주고 아무것도 쓰지 않습니다.
+    if (body.dryRun === true) {
+      const changes = !live ? ['row_missing']
+        : ['owner_id', 'title', 'content'].filter((key) => live[key] !== backup[key]);
+      return send(response, 200, { dryRun: true, id, ownerId: backup.owner_id, backupVersion: backup.content_sha256,
+        changes, willRestore: changes.length > 0 });
+    }
     // 백업 행은 로그인한 본인 소유로 검증됐으므로, 소유자·제목·내용을 모두 사본 값으로 되돌립니다(소유자가 바뀐 경우 포함).
     const fields = { owner_id: backup.owner_id, title: backup.title, content: backup.content };
     const result = live
