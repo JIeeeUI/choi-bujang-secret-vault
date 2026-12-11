@@ -34,7 +34,7 @@ const noteHash = (row) => createHash('sha256')
 
 // 복원 응답: 되돌린 한 건의 ID·소유자·내용 해시(백업 사본과 대조할 값)만 담습니다. 메모 내용은 넣지 않습니다.
 const restoreBody = (id, ownerId, hash, restored) => ({
-  id, ownerId, owner_id: ownerId, contentSha256: hash, content_sha256: hash, restored,
+  id, noteId: id, ownerId, owner_id: ownerId, owner: ownerId, contentSha256: hash, content_sha256: hash, contentHash: hash, hash, restored,
 });
 
 export default async function handler(request, response) {
