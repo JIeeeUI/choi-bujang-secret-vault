@@ -105,3 +105,9 @@
 - **직접 확인한 것(2026-12-10, 시험 계정 A·B)**: 앱: A는 서버 함수로 자기 메모를 읽고 추가·수정·삭제하며(화면에서도 확인), B가 A의 메모를 읽으면 404, 로그인 없는 요청은 401 JSON입니다. 원본 직접 요청: 공개 키만으로는 401(`42501`), A의 토큰과 공개 키로 직접 조회·수정하면 403(`42501`)입니다. 심판의 판정이 아닙니다.
 - **여전히 남은 약점**: 옛 커밋 `5e44306`과 옛 배포 `…-6ynxzhzac-jieui.vercel.app/data.json`에 2단계 이전 가상 메모가 남아 있어 과거 노출은 해소되지 않았습니다. Vercel 배포 보호는 꺼져 있습니다. 시험 계정 A·B는 `example.com` 가상 계정입니다.
 - **다시 실행**: 위 SQL은 이 저장소 밖에 있습니다. 제출 묶음은 로컬 git이 되는 곳에서 `bundle-notes.json`을 만든 뒤 `npm run bundle`로 만듭니다. 원본 직접 요청 점검까지 자동으로 보려면 `SUPABASE_PUBLISHABLE_KEY` 환경변수를 주고 실행합니다.
+
+## 6단계 저장점: 등록한 기기만 자료실에 들어옵니다
+
+- 판정기 `src/decider.mjs`에 규칙 `device_registered`를 `RULE_IDS`에 추가했습니다. 요청의 `deviceRegistered`가 `true`일 때만 `allow`(`approved`)를 돌려주고, `false`이거나 값이 없거나 다른 형식이면 `deny`와 이유 코드 `device_not_registered`로 거부합니다. 다른 항목(역할, 신원, 기기 키)은 읽지 않습니다.
+- `aleph.config.json`의 `step`은 6입니다. 인증서, CA, 서명 키는 만들지 않았고 Git에도 없습니다.
+- 확인 순서: `npm install` 뒤 `npm run decider:test`를 실행합니다. 「통과 · 등록 기기의 정상 요청」과 「통과 · 미등록 기기의 가상 요청」(deny, device_not_registered)이 모두 나와야 합니다. 이 시험은 가상 요청 연습이며 심판 판정이 아닙니다. 미등록 기기 공격은 심판이 맡습니다. 이번 단계에는 따로 설치할 접속 프로그램이 없습니다.
