@@ -135,3 +135,23 @@
 - 이 함수는 회수 제안만 만듭니다. 회수 API나 기기 권한 변경은 만들지 않았고, 판정기 `src/decider.mjs`와 응답 형식은 바꾸지 않았습니다. 운영 엔진이 이 제안을 집행하는 경로는 이 저장소에서 연결하지 않았습니다.
 - `aleph.config.json`의 `step`은 9입니다.
 - 확인: `npm run detect:test`. 이 환경에서는 npm을 돌리지 못했고, 같은 로직을 임시로 실행해 연습 사건 6개(30건·120건 observe, 121건·200건 propose_revocation, 사용자 둘 각 100건·10분 밖으로 흩어진 200건 observe)가 기대와 같음을 확인했습니다. 가상 사건 연습이며 심판 판정이 아닙니다.
+
+## 10단계 저장점: 백업에서 자료실을 되살립니다
+
+### 안전 정책 사본(제작 1·2)
+- 안전 정책은 `src/decider.mjs`의 규칙, `aleph.config.json`의 `allowedRoutes`, DB 접근 정책(`public.aleph_defense_notes`: RLS, `auth.uid() = owner_id`, 직접 권한은 service_role만)입니다. 검증한 사본과 해시를 `backup/policy-snapshot.json`에 두었습니다(정책 해시 `cd363d53508fb8c3a5df8f8ddc69e4fc07456d9548840ad6c08091e4a34fea12`, 8·9단계 저장점 기준 정책).
+- `scripts/policy-backup.mjs`(`npm run policy:backup -- <명령>`): `simulate`는 시험 사본 `backup/test-copy.json`에서 규칙 한 줄(`if (request.deviceRegistered !== true) {`)만 `if (false) {`로 바꿔 침공을 흉내 냅니다. `diff`는 복원할 버전(해시)과 바뀐 항목만 보여 줍니다. `restore`는 바뀔 항목을 먼저 보여 주고 `--yes`를 붙여야 시험 사본을 되돌립니다. 사본이 없거나 해시가 맞지 않으면 중단합니다. `otherServices`와 `auditLog`는 그대로 둡니다. 실제 `src/`와 `aleph.config.json`은 읽기만 하고 고치지 않습니다. 다시 만들려면 `create --force`를 씁니다(운영 정책이 바뀐 뒤에는 사본을 새로 검증해야 합니다).
+- 이 환경에서 임시 폴더로 `diff`(사본 없음 중단), `simulate`, `diff`(1개), `restore`(미실행 안내), `restore --yes`, `diff`(0개)를 실행해 위 동작을 확인했습니다.
+
+### 메모 한 건 복원(제작 3)
+- 복원 대상: 시험 계정 B(aside-test-b@example.com)의 가상 메모 「B 시험 메모」, ID `00000000-0000-4000-8000-000000000005`.
+- 비공개 사본: Supabase 표 `public.aleph_defense_notes_backup`(RLS 켬, anon·authenticated 권한 없음, service_role만 읽음)에 가상 메모 5건의 ID·소유자·제목·내용과 해시(`sha256(id \n owner_id \n title \n content)`)를 저장했습니다.
+- 경로: `POST /api/restore`(`aleph.config.json`의 `restoreRoute`). 로그인 토큰이 필요하며 본문 `{ "id": "<UUID>" }`(없으면 위 지정 메모)만 읽습니다. 본문의 소유자·역할은 읽지 않습니다. 백업 행의 소유자가 검증된 로그인 사용자와 같고 해시가 맞을 때만, 그 한 건을 되살립니다(바뀐 메모는 갱신, 지워진 메모는 다시 삽입). 소유자 불일치·백업 없음은 거부(404·409), 이미 같은 내용이면 `restored:false`입니다. 다른 메모와 다른 사람의 메모, 감사 기록은 건드리지 않고 응답에 내용은 넣지 않습니다.
+- 한계: 이 환경에서는 배포된 경로를 직접 호출해 보지 못했습니다(미실행). 백업은 시험 시점 사본 한 벌이며, 이후 정상적으로 고친 메모도 복원 때 사본 내용으로 돌아갑니다.
+
+### 복구 뒤 재시험 순서(제작 4)
+1. 복원 직후 `GET /api/notes/<id>`로 B의 메모가 사본과 같은지 확인합니다. 응답의 `contentSha256`과 백업 해시를 대조합니다.
+2. B의 토큰으로 A의 메모 ID를 `GET·PUT·DELETE /api/notes/:id`로 요청해 404인지 확인합니다. 로그인 없는 `/api/notes`는 401이어야 합니다.
+3. `npm run decider:test`, `npm run fixture:7`, `npm run detect:test`를 실행해 6~9단계 규칙이 그대로인지 봅니다. `npm run policy:backup -- diff`로 정책 사본과의 차이를 봅니다.
+4. 1~5단계 대표 공격은 `npm run bundle`의 `src/attack-check.mjs`로 다시 보냅니다.
+- 결과: 위 1~4는 **미실행**입니다. 실행한 뒤에만 결과를 이곳에 적습니다.
