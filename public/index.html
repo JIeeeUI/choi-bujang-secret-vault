@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BYTE BACK | 점령된 자료실</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#101a28">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; }
     body { margin: 0; min-height: 100vh; background: #101a28; color: #ecf4ff; }
@@ -21,14 +24,16 @@
     input, textarea, button { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid #51667c; background: #0c1522; color: #ecf4ff; }
     button { cursor: pointer; background: #24425f; }
     .row { display: flex; gap: 8px; margin-top: 10px; }
+    .offline { margin: 0 0 16px; padding: 12px 14px; border: 1px solid #d0a873; border-radius: 12px; color: #ffe9c8; background: #61492a44; }
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
   <main>
-    <div class="eyebrow">BYTE BACK · 5단계 서버 한곳으로</div>
+    <div class="eyebrow">BYTE BACK · 11단계 나만의 접속 앱</div>
     <h1>점령된 자료실</h1>
     <p>아래 기록은 모두 실습을 위해 만든 가상 자료입니다.</p>
+    <p id="offline" class="offline" role="status" hidden>오프라인입니다. 이 앱은 보호 자료를 기기에 저장하지 않으므로, 연결이 돌아온 뒤 다시 열어 주세요.</p>
 
     <section id="logged-out" hidden>
       <div class="notice">로그인해야 메모를 볼 수 있습니다.</div>
@@ -42,6 +47,15 @@
 
     <section id="logged-in" hidden>
       <p>로그인됨: <span id="who"></span> <button id="logout" type="button">로그아웃</button></p>
+      <section id="device-gate" hidden>
+        <div class="notice">
+          <strong id="device-title">기기 승인 필요</strong>
+          <span id="device-text">서버가 이 기기를 등록 기기로 확인하기 전에는 보호 자료를 표시하지 않습니다.</span>
+          <p class="row"><button id="device-request" type="button">승인 요청</button> <button id="device-check" type="button">상태 다시 확인</button></p>
+        </div>
+      </section>
+      <p id="device-status" aria-live="polite"></p>
+      <section id="vault" hidden>
       <form id="add-form">
         <input id="new-title" placeholder="제목" maxlength="200" required>
         <textarea id="new-body" placeholder="내용" maxlength="5000" required></textarea>
@@ -49,6 +63,7 @@
       </form>
       <p id="notes-error" class="error" role="alert"></p>
       <ul id="notes" aria-live="polite"></ul>
+      </section>
     </section>
   </main>
   <script type="module">
@@ -132,12 +147,36 @@
       } catch (error) { $('notes-error').textContent = error.message; $('notes').replaceChildren(); }
     }
 
-    function render() {
+    // 11단계: 기기 승인 여부는 서버(/api/device)만 정합니다. 승인되기 전에는 자료를 요청하지도, 표시하지도 않습니다.
+    // 앱을 설치했다는 표시나 이 화면의 버튼만으로는 권한이 생기지 않고, 기기 키·토큰은 저장하지 않습니다.
+    const LABEL = { none: '아직 승인을 요청하지 않았습니다.', pending: '승인 대기 중입니다. 운영자가 승인하면 자료가 열립니다.',
+      revoked: '승인이 취소된 기기입니다.', approved: '서버가 이 기기를 등록 기기로 확인했습니다.' };
+    function showDevice(status) {
+      const approved = status === 'approved';
+      $('vault').hidden = !approved;
+      $('device-gate').hidden = approved;
+      $('device-status').textContent = '기기 승인 상태: ' + (LABEL[status] ?? '확인하지 못했습니다.');
+      $('device-request').hidden = status !== 'none';
+      if (!approved) { $('notes').replaceChildren(); $('notes-error').textContent = ''; }
+      return approved;
+    }
+    async function checkDevice(method = 'GET') {
+      try {
+        const data = await api('/api/device', { method });
+        return showDevice(data?.status);
+      } catch (error) { showDevice('unknown'); $('device-status').textContent = error.message; return false; }
+    }
+
+    async function render() {
       $('logged-out').hidden = Boolean(session);
       $('logged-in').hidden = !session;
-      if (session) { $('who').textContent = session.email ?? ''; load(); }
-      else { $('notes').replaceChildren(); $('who').textContent = ''; }
+      if (session) { $('who').textContent = session.email ?? ''; if (await checkDevice()) load(); }
+      else { $('notes').replaceChildren(); $('who').textContent = ''; $('vault').hidden = true; }
     }
+    $('device-request').addEventListener('click', async () => { if (await checkDevice('POST')) load(); });
+    $('device-check').addEventListener('click', async () => { if (await checkDevice()) load(); });
+    const syncOnline = () => { $('offline').hidden = navigator.onLine; };
+    addEventListener('online', syncOnline); addEventListener('offline', syncOnline); syncOnline();
 
     $('login-form').addEventListener('submit', async (event) => {
       event.preventDefault();
