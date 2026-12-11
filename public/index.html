@@ -70,12 +70,11 @@
     // 5단계: 화면은 Supabase에 직접 붙지 않습니다. 로그인과 자료 요청은 모두 Vercel 서버 함수를 거칩니다.
     // 이 파일에는 Supabase 주소나 키가 없습니다.
     const $ = (id) => document.getElementById(id);
-    const KEY = 'aleph-session';
     let session = null;
 
     function save(next) {
+      // 11단계: 토큰이 든 세션은 메모리에만 둡니다. 브라우저 저장소(sessionStorage·localStorage)에는 쓰지 않습니다.
       session = next;
-      if (next) sessionStorage.setItem(KEY, JSON.stringify(next)); else sessionStorage.removeItem(KEY);
     }
 
     async function post(path, body) {
@@ -201,7 +200,6 @@
       } catch (error) { $('notes-error').textContent = error.message; }
     });
 
-    try { session = JSON.parse(sessionStorage.getItem(KEY) ?? 'null'); } catch { session = null; }
     render();
   </script>
 </body>
