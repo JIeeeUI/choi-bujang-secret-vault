@@ -111,3 +111,11 @@
 - 판정기 `src/decider.mjs`에 규칙 `device_registered`를 `RULE_IDS`에 추가했습니다. 요청의 `deviceRegistered`가 `true`일 때만 `allow`(`approved`)를 돌려주고, `false`이거나 값이 없거나 다른 형식이면 `deny`와 이유 코드 `device_not_registered`로 거부합니다. 다른 항목(역할, 신원, 기기 키)은 읽지 않습니다.
 - `aleph.config.json`의 `step`은 6입니다. 인증서, CA, 서명 키는 만들지 않았고 Git에도 없습니다.
 - 확인 순서: `npm install` 뒤 `npm run decider:test`를 실행합니다. 「통과 · 등록 기기의 정상 요청」과 「통과 · 미등록 기기의 가상 요청」(deny, device_not_registered)이 모두 나와야 합니다. 이 시험은 가상 요청 연습이며 심판 판정이 아닙니다. 미등록 기기 공격은 심판이 맡습니다. 이번 단계에는 따로 설치할 접속 프로그램이 없습니다.
+
+## 7단계 저장점: 평소와 다른 접속은 다시 확인합니다
+
+- `src/decider.mjs`에 규칙 `step_up_required`를 `RULE_IDS`에 추가했습니다. 기기 등록 규칙(6단계)은 그대로 먼저 적용합니다.
+- 근거는 엔진·심판이 넘긴 `signals`(출처 `judge_fixture` 또는 `engine`만 인정)와 `recentEvents`뿐입니다. 지역 변화, 낯선 네트워크, 평소와 다른 시각(23~5시), 짧은 시간의 위험 신호 10건 이상 중 **둘 이상이 겹칠 때만** `step_up`(`step_up_required`)을 돌려줍니다. 지역 하나만으로는 막지 않고 영구 차단도 없습니다. 출처가 없거나 `unknown`이면 정상값으로 채우지 않고 근거에서 뺍니다. 브라우저가 보낸 위치는 쓰지 않습니다.
+- 추가 확인이 끝난 요청(`stepUp.verified`가 true이고 나이가 0~900초)은 `allow`입니다. 이 값만으로 확인 요청을 건너뛰지는 않습니다.
+- 확인 순서: `npm run decider:test`(6단계 두 건과 복합 이상·재확인 두 건), `npm run fixture:7`(정상 allow, 복합 이상 step_up). 가상 요청 연습이며 심판 판정이 아닙니다.
+- 제공 엔진의 재로그인 시각 확인 계약은 확인하지 못했습니다. 실제 자료 차단과 새 로그인 뒤 허용은 미실행입니다. 이 환경에서는 npm 명령을 돌리지 못했고, 같은 로직을 임시로 실행해 정상 allow, 복합 이상 step_up, 재확인 allow, 지역만 바뀐 요청 allow, 미등록 기기 deny를 확인했습니다.
