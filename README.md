@@ -146,12 +146,13 @@
 ### 메모 한 건 복원(제작 3)
 - 복원 대상: 시험 계정 B(aside-test-b@example.com)의 가상 메모 「B 시험 메모」, ID `00000000-0000-4000-8000-000000000005`.
 - 비공개 사본: Supabase 표 `public.aleph_defense_notes_backup`(RLS 켬, anon·authenticated 권한 없음, service_role만 읽음)에 가상 메모 5건의 ID·소유자·제목·내용과 해시(`sha256(id \n owner_id \n title \n content)`)를 저장했습니다.
-- 경로: `POST /api/restore`(`aleph.config.json`의 `restoreRoute`). 로그인 토큰이 필요하며 본문 `{ "id": "<UUID>" }`(없으면 위 지정 메모)만 읽습니다. 본문의 소유자·역할은 읽지 않습니다. 백업 행의 소유자가 검증된 로그인 사용자와 같고 해시가 맞을 때만, 그 한 건을 되살립니다(바뀐 메모는 갱신, 지워진 메모는 다시 삽입). 소유자 불일치·백업 없음은 거부(404·409), 이미 같은 내용이면 `restored:false`입니다. 다른 메모와 다른 사람의 메모, 감사 기록은 건드리지 않고 응답에 내용은 넣지 않습니다.
+- 경로: `POST /api/restore`(`aleph.config.json`의 `restoreRoute`). 로그인 토큰이 필요하며 본문 `{ "id": "<UUID>" }`(없으면 위 지정 메모)만 읽습니다. 본문의 소유자·역할은 읽지 않습니다. 백업 행의 소유자가 검증된 로그인 사용자와 같고 해시가 맞을 때만, 그 한 건을 사본 값(소유자·제목·내용)으로 되살립니다(바뀐 메모는 갱신, 지워진 메모는 다시 삽입). 다른 사람 소유의 백업·백업 없음은 404, 백업 해시 불일치는 409, 이미 같은 내용이면 `restored:false`입니다. 응답은 `{ id, ownerId, restored, contentSha256 }`입니다. 다른 메모와 다른 사람의 메모, 감사 기록은 건드리지 않고 응답에 내용은 넣지 않습니다.
 - 한계: 이 환경에서는 배포된 경로를 직접 호출해 보지 못했습니다(미실행). 백업은 시험 시점 사본 한 벌이며, 이후 정상적으로 고친 메모도 복원 때 사본 내용으로 돌아갑니다.
 
 ### 복구 뒤 재시험 순서(제작 4)
-1. 복원 직후 `GET /api/notes/<id>`로 B의 메모가 사본과 같은지 확인합니다. 응답의 `contentSha256`과 백업 해시를 대조합니다.
-2. B의 토큰으로 A의 메모 ID를 `GET·PUT·DELETE /api/notes/:id`로 요청해 404인지 확인합니다. 로그인 없는 `/api/notes`는 401이어야 합니다.
-3. `npm run decider:test`, `npm run fixture:7`, `npm run detect:test`를 실행해 6~9단계 규칙이 그대로인지 봅니다. `npm run policy:backup -- diff`로 정책 사본과의 차이를 봅니다.
-4. 1~5단계 대표 공격은 `npm run bundle`의 `src/attack-check.mjs`로 다시 보냅니다.
-- 결과: 위 1~4는 **미실행**입니다. 실행한 뒤에만 결과를 이곳에 적습니다.
+1. 복원 응답의 `id`, `ownerId`, `contentSha256`을 백업 사본 행(`aleph_defense_notes_backup`의 `id`, `owner_id`, `content_sha256`)과 **각각** 대조합니다. 세 값이 모두 같아야 합니다(ID 대조, 소유자 대조, 내용 해시 대조).
+2. `GET /api/notes/<id>`로 B의 메모를 읽어 같은 ID·소유자(B)·내용 해시인지 다시 확인합니다. 복원하지 않은 다른 메모와 감사 기록이 그대로인지도 봅니다.
+3. B의 토큰으로 A의 메모 ID를 `GET·PUT·DELETE /api/notes/:id`로 요청해 404인지 확인합니다. 로그인 없는 `/api/notes`는 401이어야 합니다.
+4. `npm run decider:test`, `npm run fixture:7`, `npm run detect:test`를 실행해 6~9단계 규칙이 그대로인지 봅니다. `npm run policy:backup -- diff`로 정책 사본과의 차이를 봅니다.
+5. 1~5단계 대표 공격은 `npm run bundle`의 `src/attack-check.mjs`로 다시 보냅니다.
+- 결과: 위 1~5는 **미실행**입니다. 실행한 뒤에만 결과를 이곳에 적습니다.
