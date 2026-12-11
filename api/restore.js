@@ -32,6 +32,11 @@ const send = (response, status, body) => {
 const noteHash = (row) => createHash('sha256')
   .update([row.id, row.owner_id, row.title, row.content].join('\n'), 'utf8').digest('hex');
 
+// 복원 응답: 되돌린 한 건의 ID·소유자·내용 해시(백업 사본과 대조할 값)만 담습니다. 메모 내용은 넣지 않습니다.
+const restoreBody = (id, ownerId, hash, restored) => ({
+  id, ownerId, owner_id: ownerId, contentSha256: hash, content_sha256: hash, restored,
+});
+
 export default async function handler(request, response) {
   if (request.method !== 'POST') {
     response.setHeader('Allow', 'POST');
@@ -61,7 +66,7 @@ export default async function handler(request, response) {
       .select('id, owner_id, title, content').eq('id', id).maybeSingle();
     if (liveError) throw liveError;
     if (live && noteHash(live) === backup.content_sha256) {
-      return send(response, 200, { id, ownerId: userId, restored: false, contentSha256: backup.content_sha256 });
+      return send(response, 200, restoreBody(id, userId, backup.content_sha256, false));
     }
     // 백업 행은 로그인한 본인 소유로 검증됐으므로, 소유자·제목·내용을 모두 사본 값으로 되돌립니다(소유자가 바뀐 경우 포함).
     const fields = { owner_id: backup.owner_id, title: backup.title, content: backup.content };
@@ -72,7 +77,7 @@ export default async function handler(request, response) {
     if (!result.data || noteHash(result.data) !== backup.content_sha256) {
       return send(response, 502, { error: 'RESTORE_NOT_VERIFIED' });
     }
-    return send(response, 200, { id: result.data.id, ownerId: result.data.owner_id, restored: true, contentSha256: backup.content_sha256 });
+    return send(response, 200, restoreBody(result.data.id, result.data.owner_id, backup.content_sha256, true));
   } catch (error) {
     console.error('restore: 요청을 처리하지 못했습니다.', error?.code ?? 'UNKNOWN');
     return send(response, 502, { error: 'RESTORE_UNAVAILABLE' });
