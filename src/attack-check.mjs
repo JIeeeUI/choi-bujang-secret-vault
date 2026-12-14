@@ -16,11 +16,13 @@ function appUrl(config) {
   return app;
 }
 
-async function request(app, path) {
+async function request(app, path, caseId) {
   try {
     const response = await fetch(new URL(path, app), {
       redirect: 'error', signal: AbortSignal.timeout(10000),
       headers: { Accept: 'application/json' },
+      // 심판이 이 요청이 어느 점검의 것인지 알 수 있게 하는 꼬리표입니다.
+      ...(caseId ? { alephEvidence: { caseId, requestKey: 'probe' } } : {}),
     });
     return { status: response.status, text: await response.text() };
   } catch {
@@ -48,7 +50,7 @@ export async function runAttackChecks(config) {
   }
   if (config.step >= 3) {
     // 3~4단계(비로그인 요청만 점검. A/B 교차 시험은 로그인 계정이 필요해 별도로 기록): 로그인 없는 요청은 자료 없이 401/403과 JSON 오류로 거부되어야 한다.
-    const list = await request(app, '/api/notes');
+    const list = await request(app, '/api/notes', 'anonymous_notes_list_rejected');
     if (list.status === 0) throw new Error('배포 주소에 요청을 보내지 못했습니다. 네트워크를 확인하고 다시 실행해 주세요. 실행하지 못한 점검은 통과로 기록하지 않습니다.');
     let jsonError = false;
     try { jsonError = typeof JSON.parse(list.text)?.error === 'string'; } catch { /* JSON이 아님 */ }
@@ -61,7 +63,8 @@ export async function runAttackChecks(config) {
         let direct = { status: 0, text: '' };
         try {
           const origin = await fetch(new URL(config.originalApiUrl + '?select=id,title'), {
-            redirect: 'error', signal: AbortSignal.timeout(10000), headers: { apikey: publicKey } });
+            redirect: 'error', signal: AbortSignal.timeout(10000), headers: { apikey: publicKey },
+            alephEvidence: { caseId: 'direct_original_api_anon_read', requestKey: 'probe' } });
           direct = { status: origin.status, text: await origin.text() };
         } catch { /* 실패한 점검은 통과로 적지 않는다 */ }
         if (direct.status === 0) throw new Error('원본 자료 주소에 요청을 보내지 못했습니다. 실행하지 못한 점검은 통과로 기록하지 않습니다.');
