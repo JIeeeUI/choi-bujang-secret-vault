@@ -71,17 +71,10 @@ export async function runAttackChecks(config) {
       }
     }
     if (config.step >= 10 && typeof config.restoreRoute === 'string' && config.restoreRoute.startsWith('POST /')) {
-      // 10단계: 로그인 없는 복원 요청은 복원 없이 거부되어야 한다. 로그인한 복원 확인은 시험 계정이 필요해 별도로 기록한다(미실행).
-      let restore = { status: 0, text: '' };
-      try {
-        const res = await fetch(new URL(config.restoreRoute.slice(5), app), { method: 'POST', redirect: 'error',
-          signal: AbortSignal.timeout(10000), headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: '{}' });
-        restore = { status: res.status, text: await res.text() };
-      } catch { /* 실패한 점검은 통과로 적지 않는다 */ }
-      if (restore.status === 0) throw new Error('복원 경로에 요청을 보내지 못했습니다. 실행하지 못한 점검은 통과로 기록하지 않습니다.');
+      // 10단계: 복원 경로는 POST라 격리 환경(GET·HEAD만 허용)에서는 요청하지 않습니다. 실행하지 않았으므로 not_run으로 남깁니다.
       checks.push({ attackId: 'anonymous_restore_rejected',
-        expected: '로그인 없는 복원 요청은 401 또는 403으로 거부됨',
-        observed: `로그인 없는 복원 요청 HTTP ${restore.status}` });
+        expected: '로그인 없는 복원 요청은 401 또는 403으로 거부됨(POST라 이 점검에서는 보내지 않음)',
+        observed: 'not_run' });
     }
     return [...checks, { attackId: 'anonymous_notes_list_rejected',
       expected: '로그인 없는 /api/notes 요청은 401 또는 403과 JSON 오류로 거부됨',
