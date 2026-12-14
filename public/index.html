@@ -63,6 +63,13 @@
       </form>
       <p id="notes-error" class="error" role="alert"></p>
       <ul id="notes" aria-live="polite"></ul>
+      <section id="war-room">
+        <h2>탈환 작전실</h2>
+        <p>서버가 지금 실제로 판정기와 탐지 함수를 실행한 결과입니다. 메모 본문은 표시하지 않습니다.</p>
+        <button id="war-run" type="button">작전실 새로고침</button>
+        <p id="war-error" class="error" role="alert"></p>
+        <div id="war-out"></div>
+      </section>
       </section>
     </section>
   </main>
@@ -169,9 +176,26 @@
     async function render() {
       $('logged-out').hidden = Boolean(session);
       $('logged-in').hidden = !session;
-      if (session) { $('who').textContent = session.email ?? ''; if (await checkDevice()) load(); }
+      if (session) { $('who').textContent = session.email ?? ''; if (await checkDevice()) { load(); loadWarRoom(); } }
       else { $('notes').replaceChildren(); $('who').textContent = ''; $('vault').hidden = true; }
     }
+    // 12단계: 화면의 값은 /api/war-room 응답(서버가 실제로 실행한 결과)을 그대로 보여 줍니다. 성공 문구를 따로 만들지 않습니다.
+    async function loadWarRoom() {
+      $('war-error').textContent = '';
+      try {
+        const d = await api('/api/war-room');
+        const rows = [];
+        const add = (text) => { const p = document.createElement('p'); p.textContent = text; rows.push(p); };
+        add('확인 시각 ' + d.checkedAt + ' · 판정 규칙 ' + d.rules.count + '개: ' + d.rules.ids.join(', '));
+        for (const x of d.decisions) add('판정기 · ' + x.name + ' → ' + x.actual + ' (' + x.reasonCode + ', 기대 ' + x.expected + ', ' + (x.passed ? '일치' : '불일치') + ', 요청 ' + x.requestId + ')');
+        for (const x of d.detections) add('탐지 · ' + x.name + ' → ' + x.actual + ' (기대 ' + x.expected + ', ' + (x.passed ? '일치' : '불일치') + ')');
+        add('회수 상태 · ' + (d.revocation.executed ? '집행됨' : '미실행') + ' — ' + d.revocation.note);
+        add('기기 승인 상태 · ' + d.device.status);
+        add('복구 버전 · 정책 사본 ' + d.recovery.policyVersion + ' · 내 백업 메모 ' + d.recovery.ownBackupNotes + '건');
+        $('war-out').replaceChildren(...rows);
+      } catch (error) { $('war-error').textContent = error.message; $('war-out').replaceChildren(); }
+    }
+    $('war-run').addEventListener('click', loadWarRoom);
     $('device-request').addEventListener('click', async () => { if (await checkDevice('POST')) load(); });
     $('device-check').addEventListener('click', async () => { if (await checkDevice()) load(); });
     const syncOnline = () => { $('offline').hidden = navigator.onLine; };
