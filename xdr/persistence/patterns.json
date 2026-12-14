@@ -1,0 +1,63 @@
+{
+  "schema": "aleph.xdr.patterns.v1",
+  "moduleKey": "persistence",
+  "source": "MITRE ATT&CK T1543 (https://attack.mitre.org/techniques/T1543/), T1053 (https://attack.mitre.org/techniques/T1053/), T1547.001 (https://attack.mitre.org/techniques/T1547/001/)",
+  "note": "규칙 수준 임계값(10)과 확신도 점수는 ATT&CK 값이 아니라 수업 경보에 맞춘 튜닝 값입니다.",
+  "patterns": [
+    {
+      "id": "unsigned-new-service",
+      "name": "서명 없는 새 서비스 등록",
+      "attack": "T1543",
+      "match": {
+        "signal": "서명이 없거나 평소 목록에 없는 서비스가 새로 등록·변경됨",
+        "fields": [
+          "rule.description",
+          "data.path",
+          "data.count"
+        ],
+        "when": "설명에 서명 없는 서비스, 서명 없이 바뀐 서비스 실행 파일, 평소 목록에 없는 서비스 등록이 있고 규칙 수준이 10 이상",
+        "threshold": {
+          "level": 10,
+          "tuning": true
+        }
+      },
+      "evidence": "ATT&CK T1543(Create or Modify System Process)은 공격자가 서비스를 만들거나 바꿔 재부팅 뒤에도 실행되게 하는 기법입니다."
+    },
+    {
+      "id": "unfamiliar-scheduled-task",
+      "name": "낯선 예약 작업",
+      "attack": "T1053",
+      "match": {
+        "signal": "처음 보는 예약 작업이나 임의 이름·임시 파일을 실행하는 예약 작업",
+        "fields": [
+          "rule.description",
+          "data.path"
+        ],
+        "when": "설명에 처음 보는 예약 작업, 임의 문자열 이름의 예약 작업, 임시 파일을 함께 가리키는 예약 작업이 있고 규칙 수준이 10 이상",
+        "threshold": {
+          "level": 10,
+          "tuning": true
+        }
+      },
+      "evidence": "ATT&CK T1053(Scheduled Task/Job)은 공격자가 예약 작업으로 코드를 실행하고 지속성을 얻는 기법입니다."
+    },
+    {
+      "id": "startup-folder-change",
+      "name": "시작 폴더 변경",
+      "attack": "T1547.001",
+      "match": {
+        "signal": "시작 폴더에 평소 목록에 없는 프로그램이 추가됨",
+        "fields": [
+          "rule.description",
+          "data.path"
+        ],
+        "when": "설명에 시작 폴더의 평소 목록에 없는 프로그램, 시작 프로그램과 예약 작업이 같은 임시 파일을 가리킴이 있고 규칙 수준이 10 이상",
+        "threshold": {
+          "level": 10,
+          "tuning": true
+        }
+      },
+      "evidence": "ATT&CK T1547.001(Startup Folder)은 시작 폴더에 프로그램을 두어 로그온 때 실행되게 하는 기법입니다(사용자가 말한 T1543·T1053이 아니라 내가 덧붙인 근거)."
+    }
+  ]
+}
