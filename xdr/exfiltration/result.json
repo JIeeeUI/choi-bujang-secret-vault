@@ -1,0 +1,191 @@
+{
+  "schema": "aleph.xdr.result.v1",
+  "moduleKey": "exfiltration",
+  "decisions": [
+    {
+      "alertId": "ex-01",
+      "action": "block",
+      "confidence": 0.88,
+      "reason": "처음 보는 목적지로 대량 전송 (T1048) 패턴이 뚜렷하게 맞습니다"
+    },
+    {
+      "alertId": "ex-02",
+      "action": "block",
+      "confidence": 0.85,
+      "reason": "처음 보는 목적지로 대량 전송 (T1048) 패턴이 뚜렷하게 맞습니다"
+    },
+    {
+      "alertId": "ex-03",
+      "action": "block",
+      "confidence": 0.87,
+      "reason": "같은 목적지로 대용량 전송 반복 (T1041) 패턴이 뚜렷하게 맞습니다"
+    },
+    {
+      "alertId": "ex-04",
+      "action": "block",
+      "confidence": 0.85,
+      "reason": "처음 보는 목적지로 대량 전송 (T1048) 패턴이 뚜렷하게 맞습니다"
+    },
+    {
+      "alertId": "ex-05",
+      "action": "block",
+      "confidence": 0.85,
+      "reason": "처음 보는 목적지로 대량 전송 (T1048) 패턴이 뚜렷하게 맞습니다"
+    },
+    {
+      "alertId": "ex-06",
+      "action": "block",
+      "confidence": 0.9,
+      "reason": "같은 목적지로 대용량 전송 반복 (T1041) 패턴이 뚜렷하게 맞습니다"
+    },
+    {
+      "alertId": "ex-07",
+      "action": "block",
+      "confidence": 0.87,
+      "reason": "처음 보는 목적지로 대량 전송 (T1048) 패턴이 뚜렷하게 맞습니다"
+    },
+    {
+      "alertId": "ex-08",
+      "action": "block",
+      "confidence": 0.88,
+      "reason": "처음 보는 목적지로 대량 전송 (T1048) 패턴이 뚜렷하게 맞습니다"
+    },
+    {
+      "alertId": "ex-09",
+      "action": "block",
+      "confidence": 0.91,
+      "reason": "처음 보는 목적지로 대량 전송 (T1048) 패턴이 뚜렷하게 맞습니다"
+    },
+    {
+      "alertId": "ex-10",
+      "action": "block",
+      "confidence": 0.85,
+      "reason": "처음 보는 목적지로 대량 전송 (T1048) 패턴이 뚜렷하게 맞습니다"
+    },
+    {
+      "alertId": "ex-11",
+      "action": "alert",
+      "confidence": 0.57,
+      "reason": "자료 반출처럼 보이는 약한 단서가 있어 확인이 필요합니다"
+    },
+    {
+      "alertId": "ex-12",
+      "action": "alert",
+      "confidence": 0.59,
+      "reason": "자료 반출처럼 보이는 약한 단서가 있어 확인이 필요합니다"
+    },
+    {
+      "alertId": "ex-13",
+      "action": "alert",
+      "confidence": 0.55,
+      "reason": "자료 반출처럼 보이는 약한 단서가 있어 확인이 필요합니다"
+    },
+    {
+      "alertId": "ex-14",
+      "action": "alert",
+      "confidence": 0.57,
+      "reason": "자료 반출처럼 보이는 약한 단서가 있어 확인이 필요합니다"
+    },
+    {
+      "alertId": "ex-15",
+      "action": "alert",
+      "confidence": 0.61,
+      "reason": "자료 반출처럼 보이는 약한 단서가 있어 확인이 필요합니다"
+    },
+    {
+      "alertId": "ex-16",
+      "action": "alert",
+      "confidence": 0.57,
+      "reason": "자료 반출처럼 보이는 약한 단서가 있어 확인이 필요합니다"
+    },
+    {
+      "alertId": "ex-17",
+      "action": "alert",
+      "confidence": 0.59,
+      "reason": "자료 반출처럼 보이는 약한 단서가 있어 확인이 필요합니다"
+    },
+    {
+      "alertId": "ex-18",
+      "action": "alert",
+      "confidence": 0.55,
+      "reason": "자료 반출처럼 보이는 약한 단서가 있어 확인이 필요합니다"
+    },
+    {
+      "alertId": "ex-19",
+      "action": "alert",
+      "confidence": 0.57,
+      "reason": "자료 반출처럼 보이는 약한 단서가 있어 확인이 필요합니다"
+    },
+    {
+      "alertId": "ex-20",
+      "action": "alert",
+      "confidence": 0.59,
+      "reason": "자료 반출처럼 보이는 약한 단서가 있어 확인이 필요합니다"
+    },
+    {
+      "alertId": "ex-21",
+      "action": "record",
+      "confidence": 0,
+      "reason": "자료 반출 패턴에 맞지 않는 정상 이벤트입니다"
+    },
+    {
+      "alertId": "ex-22",
+      "action": "record",
+      "confidence": 0,
+      "reason": "자료 반출 패턴에 맞지 않는 정상 이벤트입니다"
+    },
+    {
+      "alertId": "ex-23",
+      "action": "record",
+      "confidence": 0,
+      "reason": "자료 반출 패턴에 맞지 않는 정상 이벤트입니다"
+    },
+    {
+      "alertId": "ex-24",
+      "action": "record",
+      "confidence": 0,
+      "reason": "자료 반출 패턴에 맞지 않는 정상 이벤트입니다"
+    },
+    {
+      "alertId": "ex-25",
+      "action": "record",
+      "confidence": 0,
+      "reason": "자료 반출 패턴에 맞지 않는 정상 이벤트입니다"
+    },
+    {
+      "alertId": "ex-26",
+      "action": "record",
+      "confidence": 0,
+      "reason": "자료 반출 패턴에 맞지 않는 정상 이벤트입니다"
+    },
+    {
+      "alertId": "ex-27",
+      "action": "record",
+      "confidence": 0,
+      "reason": "자료 반출 패턴에 맞지 않는 정상 이벤트입니다"
+    },
+    {
+      "alertId": "ex-28",
+      "action": "record",
+      "confidence": 0,
+      "reason": "자료 반출 패턴에 맞지 않는 정상 이벤트입니다"
+    },
+    {
+      "alertId": "ex-29",
+      "action": "record",
+      "confidence": 0,
+      "reason": "자료 반출 패턴에 맞지 않는 정상 이벤트입니다"
+    },
+    {
+      "alertId": "ex-30",
+      "action": "record",
+      "confidence": 0,
+      "reason": "자료 반출 패턴에 맞지 않는 정상 이벤트입니다"
+    }
+  ],
+  "counts": {
+    "block": 10,
+    "alert": 10,
+    "record": 10
+  }
+}
