@@ -1,0 +1,71 @@
+{
+  "schema": "aleph.xdr.patterns.v1",
+  "moduleKey": "exfiltration",
+  "source": "MITRE ATT&CK T1048 (https://attack.mitre.org/techniques/T1048/), T1041 (https://attack.mitre.org/techniques/T1041/)",
+  "note": "전송량 50MB·파일 50건·규칙 수준 10 임계값과 확신도 점수는 ATT&CK 값이 아니라 수업 경보에 맞춘 튜닝 값입니다.",
+  "patterns": [
+    {
+      "id": "new-destination-bulk",
+      "name": "처음 보는 목적지로 대량 전송",
+      "attack": "T1048",
+      "match": {
+        "signal": "평소에 쓰지 않던 주소·포트로 큰 용량이나 많은 파일이 나감",
+        "fields": [
+          "rule.description",
+          "data.bytes",
+          "data.files",
+          "data.count"
+        ],
+        "when": "설명에 처음 보는 목적지·주소, 외부 주소 복사, 평소에 쓰지 않던 포트가 있고 전송량 50MB 이상이거나 파일 50건 이상이며 규칙 수준이 10 이상",
+        "threshold": {
+          "bytes": 50000000,
+          "level": 10,
+          "tuning": true
+        }
+      },
+      "evidence": "ATT&CK T1048(Exfiltration Over Alternative Protocol)은 공격자가 평소 쓰지 않는 프로토콜·경로로 자료를 바깥으로 빼내는 기법입니다."
+    },
+    {
+      "id": "repeated-large-transfer",
+      "name": "같은 목적지로 대용량 전송 반복",
+      "attack": "T1041",
+      "match": {
+        "signal": "같은 목적지로 큰 전송이 반복되거나 업무 시간 밖에 이어짐",
+        "fields": [
+          "rule.description",
+          "data.bytes",
+          "data.files",
+          "data.count"
+        ],
+        "when": "설명에 반복·연속 전송, 같은 목적지가 있고 전송량 50MB 이상이며 규칙 수준이 10 이상",
+        "threshold": {
+          "bytes": 50000000,
+          "level": 10,
+          "tuning": true
+        }
+      },
+      "evidence": "ATT&CK T1041(Exfiltration Over C2 Channel)은 공격자가 명령 통로로 쓰는 같은 연결로 자료를 반복해 빼내는 기법입니다."
+    },
+    {
+      "id": "c2-channel-transfer",
+      "name": "명령 통로로 큰 파일 전송",
+      "attack": "T1041",
+      "match": {
+        "signal": "명령 통로로 큰 파일이 나감",
+        "fields": [
+          "rule.description",
+          "data.bytes",
+          "data.files",
+          "data.count"
+        ],
+        "when": "설명에 명령 통로가 있고 전송량 50MB 이상이며 규칙 수준이 10 이상",
+        "threshold": {
+          "bytes": 50000000,
+          "level": 10,
+          "tuning": true
+        }
+      },
+      "evidence": "ATT&CK T1041 은 명령·제어 통로를 그대로 자료 반출 경로로 쓰는 기법입니다."
+    }
+  ]
+}
