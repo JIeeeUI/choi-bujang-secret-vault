@@ -1,0 +1,46 @@
+{
+  "schema": "aleph.xdr.patterns.v1",
+  "moduleKey": "privilege",
+  "source": "MITRE ATT&CK T1078 (https://attack.mitre.org/techniques/T1078/), T1068 (https://attack.mitre.org/techniques/T1068/)",
+  "note": "규칙 수준 임계값(10)과 확신도 점수는 ATT&CK 값이 아니라 수업 경보에 맞춘 튜닝 값입니다.",
+  "patterns": [
+    {
+      "id": "admin-group-add",
+      "name": "관리자 그룹에 계정 추가",
+      "attack": "T1078",
+      "match": {
+        "signal": "평범한 계정이 관리자 그룹에 추가되거나 빠졌다가 다시 들어옴",
+        "fields": [
+          "rule.description",
+          "data.group",
+          "data.count"
+        ],
+        "when": "설명에 관리자 그룹 추가·진입, 관리자 그룹에서 빠졌다가 다시 관리자가 됨, 한 주소에서 여러 계정 추가가 있고 규칙 수준이 10 이상",
+        "threshold": {
+          "level": 10,
+          "tuning": true
+        }
+      },
+      "evidence": "ATT&CK T1078(Valid Accounts)은 공격자가 정상 계정을 얻어 쓰거나 계정 권한을 높여 접근을 유지하는 기법입니다."
+    },
+    {
+      "id": "unusual-admin-command",
+      "name": "평소와 다른 관리자 명령·권한 상승",
+      "attack": "T1068",
+      "match": {
+        "signal": "방금 관리자가 된 계정이나 낯선 주소·시각, 다른 계정 권한으로 관리자 명령을 실행함",
+        "fields": [
+          "rule.description",
+          "data.group",
+          "data.count"
+        ],
+        "when": "설명에 관리자 명령·권한 명령 실행, 세션이 관리자 권한으로 바뀜, 다른 계정의 권한 사용이 있고 규칙 수준이 10 이상",
+        "threshold": {
+          "level": 10,
+          "tuning": true
+        }
+      },
+      "evidence": "ATT&CK T1068(Exploitation for Privilege Escalation)은 공격자가 취약점이나 권한 오남용으로 더 높은 권한을 얻는 기법입니다."
+    }
+  ]
+}
