@@ -1,0 +1,44 @@
+{
+  "schema": "aleph.xdr.patterns.v1",
+  "moduleKey": "known-cve",
+  "source": "CVE-2021-44228(Log4Shell) 및 MITRE ATT&CK T1190 Exploit Public-Facing Application (https://attack.mitre.org/techniques/T1190/), T1595.002 Vulnerability Scanning",
+  "note": "임계값·확신도 점수는 ATT&CK/CVE 값이 아니라 이 수업 경보에 맞춘 튜닝 값입니다. 문서용 표기이므로 원격 조회 구문은 다른 시스템에 넣지 않습니다.",
+  "patterns": [
+    {
+      "id": "jndi-lookup-syntax",
+      "name": "요청 머리글·인자 안의 원격 조회(jndi) 구문",
+      "attack": "T1190",
+      "match": {
+        "signal": "요청 머리글(useragent)이나 주소 인자에 ${jndi:프로토콜://주소/...} 형태가 통째로 있음",
+        "fields": [
+          "data.url",
+          "data.useragent",
+          "rule.description",
+          "data.count"
+        ],
+        "when": "완전한 jndi 조회 구문이 있으면 뚜렷하게 맞음. 반복 횟수(data.count)가 3 이상이거나 머리글과 주소에 함께 있으면 확신도 가산",
+        "threshold": {
+          "count": 3,
+          "tuning": true
+        }
+      },
+      "evidence": "CVE-2021-44228(Log4Shell)은 로그에 남은 ${jndi:ldap://...} 형태 입력이 원격 코드 실행으로 이어지는 취약점이고, 외부 공개 앱 악용은 ATT&CK T1190에 해당합니다."
+    },
+    {
+      "id": "vuln-scanner-trace",
+      "name": "알려진 취약점 점검 도구의 흔적",
+      "attack": "T1595.002",
+      "match": {
+        "signal": "경보 설명이 알려진 취약점 점검 흔적을 말함",
+        "fields": [
+          "rule.description"
+        ],
+        "when": "설명에 알려진 취약점 점검 흔적이 있으면 alert 쪽(단독으로는 차단하지 않음). 완전한 jndi 구문이 함께 있으면 위 패턴으로 차단",
+        "threshold": {
+          "tuning": true
+        }
+      },
+      "evidence": "ATT&CK T1595.002 Vulnerability Scanning은 공격자가 공개 서비스의 알려진 취약점을 점검하는 기법입니다(사용자가 말한 T1190이 아니라 내가 덧붙인 근거)."
+    }
+  ]
+}
