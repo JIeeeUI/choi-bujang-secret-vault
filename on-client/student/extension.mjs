@@ -127,10 +127,69 @@ function identityView({ me, devices, sessions } = {}) {
   return root;
 }
 
+// ---- 14단계: 업무 앱 접속 판정 표시 ----
+const DECISION_TEXT = Object.freeze({
+  allow: '허용',
+  deny: '거부',
+  challenge: '추가 확인 필요',
+  unknown: '확인 불가',
+});
+
+function decisionView(input) {
+  const view = input && typeof input === 'object' ? input : {};
+  const root = node('div', '', 'student-decision-view');
+  root.appendChild(node('h3', '업무 앱 접속 판정'));
+  root.appendChild(node('p', '연결 상태: ' + modeText(view.mode), 'decision-mode'));
+  root.dataset.status = String(view.status);
+  const appId = (view.data && view.data.appId) || view.appId;
+  if (appId) root.appendChild(node('p', '대상 앱: ' + appId, 'decision-app'));
+
+  if (view.status === 'idle') {
+    root.appendChild(node('p', '앱을 골라 접속을 요청하세요', 'decision-idle'));
+    return root;
+  }
+  if (view.status === 'loading') {
+    root.appendChild(node('p', '판정 확인 중', 'decision-loading'));
+    return root;
+  }
+  if (view.status === 'error') {
+    // 요청 실패는 거부 판정이 아닙니다. 이전 판정 값은 그리지 않습니다.
+    const message = view.error && typeof view.error.message === 'string' && view.error.message ? view.error.message : '원인을 확인할 수 없습니다';
+    root.appendChild(node('p', '요청 실패: ' + message, 'decision-error'));
+    root.appendChild(node('p', '이것은 거부 판정이 아닙니다. 접속 여부를 확인하지 못했으므로 허용되지 않은 것으로 다루고 다시 요청하세요.', 'decision-error-note'));
+    return root;
+  }
+  if (view.status === 'ok' && view.data && typeof view.data === 'object') {
+    const raw = view.data.decision;
+    const known = typeof raw === 'string' && Object.prototype.hasOwnProperty.call(DECISION_TEXT, raw) && raw !== 'unknown';
+    const result = node('p', '', 'decision-result');
+    result.dataset.decision = known ? raw : 'unknown';
+    if (known) {
+      result.appendChild(node('strong', '판정: ' + DECISION_TEXT[raw] + '(' + raw + ')'));
+    } else {
+      // unknown 이거나 목록에 없는 값은 허용으로 읽히지 않게 확인 불가로만 표시합니다.
+      result.appendChild(node('strong', '판정: 확인 불가(unknown)'));
+      if (raw !== 'unknown') result.appendChild(node('span', ' · 받은 값: ' + String(raw)));
+      root.appendChild(result);
+      root.appendChild(node('p', '판정을 확인할 수 없어 허용되지 않은 것으로 다룹니다.', 'decision-unverified'));
+    }
+    if (known) {
+      root.appendChild(result);
+      if (raw === 'challenge') root.appendChild(node('p', '추가 확인이 필요합니다. 이 앱은 확인 절차를 대신 수행하지 않습니다.', 'decision-challenge'));
+    }
+    root.appendChild(node('p', '이유: ' + (typeof view.data.reason === 'string' && view.data.reason ? view.data.reason : '이유가 전달되지 않았습니다'), 'decision-reason'));
+    root.appendChild(node('p', '확인 시각: ' + (view.data.checkedAt ? view.data.checkedAt : '확인 불가'), 'decision-checked-at'));
+    return root;
+  }
+  root.appendChild(node('p', '판정: 확인 불가(unknown)', 'decision-result'));
+  root.appendChild(node('p', '판정 결과를 받지 못했습니다. 허용되지 않은 것으로 다룹니다.', 'decision-unverified'));
+  return root;
+}
+
 export function createStudentView() {
   return {
     renderIdentity(input) { return identityView(input); },
-    renderDecision() { return '학생 구현 대기: 서버의 판정과 이유를 연결하세요.'; },
+    renderDecision(input) { return decisionView(input); },
     renderEvents() { return '학생 구현 대기: 본인 접속·XDR 기록을 연결하세요.'; },
     renderStatus() { return '학생 구현 대기: 기기·세션·알림과 연결 점검 상태를 구분하세요.'; },
     renderVulnerabilities() { return '학생 구현 대기: 정확한 설치 버전·OSV 출처·조회 시각·부분 결과·조회 실패를 구분하세요.'; },
