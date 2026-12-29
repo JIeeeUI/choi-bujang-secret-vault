@@ -541,30 +541,116 @@ function aiConnectionView(input) {
   return root;
 }
 
+// ---- 18단계: 근거가 있는 AI 사건 설명 ----
+function explanationFailure(root, title, lines) {
+  // 실패·근거 불일치·자료 없음 화면에는 성공 표식(data-student-explanation-event)을 붙이지 않습니다.
+  root.appendChild(node('p', title, 'explanation-error'));
+  for (const line of lines) root.appendChild(node('p', line, 'explanation-note'));
+  return root;
+}
+
+function referenceList(items) {
+  const ul = node('ul', '', 'explanation-list');
+  for (const item of items) ul.appendChild(node('li', safeText(item.id) + ' — ' + safeText(item.text), 'explanation-item'));
+  return ul;
+}
+
 function explanationView(input) {
   const v = input && typeof input === 'object' ? input : {};
   const event = v.event && typeof v.event === 'object' ? v.event : null;
   const explanation = v.explanation && typeof v.explanation === 'object' ? v.explanation : {};
+  // 호출할 때마다 새로 만들어, 다른 기록을 고르거나 다시 불러오면 이전 설명이 남지 않게 합니다.
   const root = node('div', '', 'student-explanation-view');
   root.appendChild(node('h3', 'AI 사건 설명'));
-  if (explanation.status === 'ok' && event && explanation.data && typeof explanation.data === 'object') {
-    root.setAttribute('data-student-explanation-event', String(event.id));
+
+  if (!event) {
+    root.appendChild(node('p', '보안 기록에서 기록을 먼저 고르세요', 'explanation-idle'));
+    return root;
+  }
+  if (explanation.status === 'loading') {
+    root.appendChild(node('p', '설명 요청 중', 'explanation-loading'));
     root.appendChild(node('p', '사건 ID: ' + event.id, 'explanation-event'));
-    root.appendChild(node('p', '설명 요약: ' + safeText(explanation.data.summary), 'explanation-summary'));
     return root;
   }
   if (explanation.status === 'error') {
     const code = explanation.error && explanation.error.code ? safeText(explanation.error.code) : '확인 불가';
     const message = explanation.error && explanation.error.message ? safeText(explanation.error.message) : '메시지 없음';
-    root.appendChild(node('p', '설명을 만들지 못했습니다. 코드 ' + code + ': ' + message, 'explanation-error'));
-    root.appendChild(node('p', '기존 접속 기록과 경보는 그대로입니다.', 'explanation-record-note'));
+    const lines = ['오류 코드: ' + code, '기록은 그대로입니다. 접속 기록과 업무 앱 판정은 계속 사용할 수 있으며 이 실패는 기록 문제가 아닙니다.'];
+    if (/EXECUT/i.test(String(explanation.error && explanation.error.code))) lines.push('AI가 이미 실행했다고 답한 설명은 쓸 수 없습니다.');
+    return explanationFailure(root, 'AI 설명 실패: ' + message, lines);
+  }
+  if (explanation.status !== 'ok' || !explanation.data || typeof explanation.data !== 'object') {
+    root.appendChild(node('p', '이 기록의 AI 설명을 아직 요청하지 않았습니다', 'explanation-idle'));
+    root.appendChild(node('p', '사건 ID: ' + event.id, 'explanation-event'));
     return root;
   }
-  if (explanation.status === 'loading') {
-    root.appendChild(node('p', '설명을 만드는 중', 'explanation-loading'));
-    return root;
+
+  const data = explanation.data;
+  if (data.executed === true) {
+    return explanationFailure(root, 'AI가 이미 실행했다고 답한 설명은 쓸 수 없습니다', ['사건 ID: ' + event.id, '이 앱은 어떤 조치도 실행하지 않으며 기록은 그대로입니다.']);
   }
-  root.appendChild(node('p', '선택한 사건이 없거나 아직 설명을 요청하지 않았습니다', 'explanation-idle'));
+  if (data.eventId !== undefined && data.eventId !== event.id) {
+    return explanationFailure(root, '이 설명은 선택한 기록의 것이 아니어서 쓸 수 없습니다', ['선택한 사건 ID: ' + event.id, '근거가 맞지 않습니다. 내용을 표시하지 않습니다.']);
+  }
+  const evidence = Array.isArray(event.evidence) ? event.evidence : [];
+  const citedIds = Array.isArray(data.evidenceIds) ? data.evidenceIds : null;
+  const cited = [];
+  let mismatch = citedIds === null;
+  if (citedIds) {
+    for (const id of citedIds) {
+      const found = evidence.find((e) => e && e.id === id);
+      if (found) cited.push(found); else mismatch = true;
+    }
+  }
+  if (mismatch) {
+    return explanationFailure(root, '근거가 맞지 않아 이 설명을 쓸 수 없습니다', ['사건 ID: ' + event.id, 'AI 설명이 인용한 근거 ID가 이 기록의 근거와 맞지 않습니다. 내용을 지어내지 않고 표시하지 않습니다.']);
+  }
+
+  // 성공한 설명에만 표식을 붙입니다.
+  root.setAttribute('data-student-explanation-event', String(event.id));
+  root.appendChild(node('p', '사건 ID: ' + event.id, 'explanation-event'));
+  root.appendChild(node('h4', 'AI 설명(참고용)'));
+  root.appendChild(node('p', safeText(data.summary), 'explanation-summary'));
+  root.appendChild(node('p', 'AI 설명은 해석입니다. 사실 판단은 아래 근거 글과 연동 시스템이 알려 준 상태로 하세요.', 'explanation-note'));
+
+  root.appendChild(node('h4', '인용한 근거'));
+  if (cited.length === 0) root.appendChild(node('p', '인용한 근거가 없습니다', 'explanation-none'));
+  else root.appendChild(referenceList(cited));
+
+  root.appendChild(node('h4', '적용된 규칙'));
+  const rules = Array.isArray(event.rules) ? event.rules.filter((r) => r && typeof r === 'object') : [];
+  if (rules.length === 0) root.appendChild(node('p', '전달된 규칙이 없습니다', 'explanation-none'));
+  else root.appendChild(referenceList(rules));
+
+  root.appendChild(node('h4', '확인 불가 상태'));
+  const state = event.state && typeof event.state === 'object' ? event.state : {};
+  const unknowns = [];
+  if (state.access === 'unknown') unknowns.push('접속: 확인 불가(unknown)');
+  if (state.session === 'unknown') unknowns.push('세션: 확인 불가(unknown)');
+  if (state.device === 'unknown') unknowns.push('기기: 확인 불가(unknown)');
+  if (unknowns.length === 0) root.appendChild(node('p', '없음', 'explanation-none'));
+  else {
+    const ul = node('ul', '', 'explanation-list');
+    for (const line of unknowns) ul.appendChild(node('li', line, 'explanation-unknown'));
+    root.appendChild(ul);
+    root.appendChild(node('p', '확인할 수 없는 상태는 정상이나 안전으로 보지 않습니다.', 'explanation-note'));
+  }
+
+  root.appendChild(node('h4', 'AI 제안'));
+  const proposals = Array.isArray(data.proposals) ? data.proposals : [];
+  const supported = Array.isArray(event.supportedActions) ? event.supportedActions : [];
+  if (proposals.length === 0) {
+    root.appendChild(node('p', supported.length === 0 ? '연동 시스템이 지원하는 조치가 없어 제안이 없습니다(정상)' : 'AI가 제안한 조치가 없습니다', 'explanation-no-proposal'));
+  } else {
+    const ul = node('ul', '', 'explanation-list');
+    for (const p of proposals) {
+      const li = node('li', '', 'explanation-proposal');
+      li.appendChild(node('span', '조치: ' + safeText(p && p.action) + ' · 이유: ' + safeText(p && p.reason) + ' · '));
+      li.appendChild(node('strong', '사람 확인이 필요하며 실행되지 않았습니다'));
+      ul.appendChild(li);
+    }
+    root.appendChild(ul);
+  }
   return root;
 }
 
