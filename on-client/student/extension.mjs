@@ -186,11 +186,172 @@ function decisionView(input) {
   return root;
 }
 
+// ---- 15단계: 내 접속 기록과 XDR 경보 ----
+const KIND_TEXT = Object.freeze({ access: '접속', xdr: 'XDR 경보' });
+const ACCESS_TEXT = Object.freeze({ allowed: '허용됨', denied: '거부됨', unknown: '확인 불가' });
+
+function kindText(kind) {
+  return Object.prototype.hasOwnProperty.call(KIND_TEXT, kind) ? KIND_TEXT[kind] : '확인 불가';
+}
+
+function accessText(value) {
+  return Object.prototype.hasOwnProperty.call(ACCESS_TEXT, value) ? ACCESS_TEXT[value] : '확인 불가';
+}
+
+function withRaw(text, raw) {
+  return text + '(' + (raw === undefined || raw === null || raw === '' ? 'unknown' : String(raw)) + ')';
+}
+
+function timeValue(event) {
+  const t = Date.parse(event && event.at);
+  return Number.isNaN(t) ? 0 : t;
+}
+
+function koreanTime(at) {
+  const t = Date.parse(at);
+  if (Number.isNaN(t)) return String(at === undefined || at === null || at === '' ? '시각 확인 불가' : at);
+  return String(at) + ' (한국 시각 ' + new Date(t).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) + ')';
+}
+
+function labelledSelect(labelText, options) {
+  const wrap = node('label', '', 'events-filter');
+  wrap.appendChild(node('span', labelText + ' '));
+  const select = document.createElement('select');
+  select.setAttribute('aria-label', labelText);
+  for (const [value, text] of options) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = text;
+    select.appendChild(option);
+  }
+  wrap.appendChild(select);
+  return { wrap, select };
+}
+
+function eventDetail(event) {
+  const detail = node('section', '', 'events-detail');
+  detail.setAttribute('data-student-event-detail', String(event.id));
+  detail.appendChild(node('h4', '기록 상세'));
+  detail.appendChild(node('p', '사건 ID: ' + event.id));
+  detail.appendChild(node('p', '앱: ' + (event.appId ? event.appId : '앱을 확인할 수 없음 (appId 없음)')));
+  detail.appendChild(node('h5', '근거'));
+  const evidence = Array.isArray(event.evidence) ? event.evidence : [];
+  if (evidence.length === 0) detail.appendChild(node('p', '전달된 근거가 없습니다'));
+  else {
+    const ul = node('ul');
+    for (const item of evidence) ul.appendChild(node('li', (item && item.id) + ': ' + (item && item.text)));
+    detail.appendChild(ul);
+  }
+  detail.appendChild(node('h5', '적용된 규칙'));
+  const rules = Array.isArray(event.rules) ? event.rules : [];
+  if (rules.length === 0) detail.appendChild(node('p', '전달된 규칙이 없습니다'));
+  else {
+    const ul = node('ul');
+    for (const item of rules) ul.appendChild(node('li', (item && item.id) + ': ' + (item && item.text)));
+    detail.appendChild(ul);
+  }
+  detail.appendChild(node('h5', '상태'));
+  const state = event.state && typeof event.state === 'object' ? event.state : {};
+  detail.appendChild(node('p', '접속 상태: ' + withRaw(accessText(state.access), state.access)));
+  detail.appendChild(node('p', '세션 상태: ' + withRaw(sessionText(state.session), state.session)));
+  detail.appendChild(node('p', '기기 상태: ' + withRaw(deviceText(state.device), state.device)));
+  return detail;
+}
+
+function eventsView(input) {
+  const view = input && typeof input === 'object' ? input : {};
+  const root = node('div', '', 'student-events-view');
+  root.appendChild(node('h3', '내 접속 기록과 XDR 경보'));
+  root.appendChild(node('p', '연결 상태: ' + modeText(view.mode), 'events-mode'));
+  root.appendChild(node('p', '이 목록은 앱 서버가 내 SDP 감사 기록과 현재 등록 정보를 맞춰 본 내 기록입니다. 전체 로그나 다른 학생의 기록이 아니며 최근 40건까지만 옵니다. XDR 경보는 서버가 이미 저장한 것만 표시하고 새로 탐지하지 않습니다.', 'events-scope'));
+  root.dataset.status = String(view.status);
+
+  if (view.status === 'loading') {
+    root.appendChild(node('p', '기록을 불러오는 중', 'events-loading'));
+    return root;
+  }
+  if (view.status === 'error') {
+    const message = view.error && typeof view.error.message === 'string' && view.error.message ? view.error.message : '원인을 확인할 수 없습니다';
+    if (view.error && view.error.code === 'CONTRACT_MISMATCH') {
+      root.appendChild(node('p', '확인 불가: 서버 응답이 약속한 형식과 달라 기록을 표시하지 않습니다. ' + message, 'events-unverified'));
+    } else {
+      root.appendChild(node('p', '기록을 불러오지 못했습니다: ' + message, 'events-error'));
+    }
+    root.appendChild(node('p', '이 화면은 기록이 없다는 뜻이 아닙니다.', 'events-error-note'));
+    return root;
+  }
+  if (view.status !== 'ok' || !Array.isArray(view.data)) {
+    root.appendChild(node('p', '확인 불가: 기록 목록을 받지 못했습니다', 'events-unverified'));
+    return root;
+  }
+  if (view.data.length === 0) {
+    root.appendChild(node('p', '표시할 기록이 없습니다', 'events-empty'));
+    root.appendChild(node('p', '이것은 실패가 아니라 서버가 전달한 기록이 0건이라는 뜻입니다.', 'events-empty-note'));
+    return root;
+  }
+
+  const events = view.data.filter((e) => e && typeof e === 'object').slice().sort((a, b) => timeValue(b) - timeValue(a));
+  const kinds = [...new Set(events.map((e) => e.kind).filter(Boolean))];
+  const apps = [...new Set(events.map((e) => e.appId).filter(Boolean))];
+  const accesses = [...new Set(events.map((e) => e.state && e.state.access).filter(Boolean))];
+  const kindFilter = labelledSelect('기록 종류', [['all', '전체'], ...kinds.map((k) => [k, withRaw(kindText(k), k)])]);
+  const appFilter = labelledSelect('업무 앱', [['all', '전체'], ...apps.map((a) => [a, a])]);
+  const accessFilter = labelledSelect('접속 상태', [['all', '전체'], ...accesses.map((s) => [s, withRaw(accessText(s), s)])]);
+  const bar = node('div', '', 'events-filters');
+  bar.appendChild(kindFilter.wrap);
+  bar.appendChild(appFilter.wrap);
+  bar.appendChild(accessFilter.wrap);
+  root.appendChild(bar);
+  const count = node('p', '', 'events-count');
+  root.appendChild(count);
+  const list = node('ul', '', 'events-list');
+  root.appendChild(list);
+  const detailBox = node('div', '', 'events-detail-box');
+  root.appendChild(detailBox);
+
+  let openId = null;
+  function draw() {
+    list.textContent = '';
+    const shown = events.filter((e) => (kindFilter.select.value === 'all' || e.kind === kindFilter.select.value)
+      && (appFilter.select.value === 'all' || e.appId === appFilter.select.value)
+      && (accessFilter.select.value === 'all' || (e.state && e.state.access) === accessFilter.select.value));
+    count.textContent = '표시 ' + shown.length + '건 / 받은 기록 ' + events.length + '건';
+    if (!shown.some((e) => e.id === openId)) { openId = null; detailBox.textContent = ''; }
+    if (shown.length === 0) {
+      const li = node('li', '선택한 조건에 맞는 기록이 없습니다', 'events-filter-empty');
+      list.appendChild(li);
+      return;
+    }
+    for (const event of shown) {
+      const li = node('li', '', 'events-row');
+      li.setAttribute('data-student-event-id', String(event.id));
+      li.appendChild(node('span', '사건 ID ' + event.id + ' · ', 'events-id'));
+      li.appendChild(node('span', '시각 ' + koreanTime(event.at) + ' · ', 'events-at'));
+      li.appendChild(node('span', '종류 ' + withRaw(kindText(event.kind), event.kind) + ' · ', 'events-kind'));
+      li.appendChild(node('span', '앱 ' + (event.appId ? event.appId : '앱을 확인할 수 없음') + ' · ', 'events-app'));
+      li.appendChild(node('span', String(event.summary === undefined || event.summary === null ? '' : event.summary), 'events-summary'));
+      const button = node('button', '상세 보기');
+      button.type = 'button';
+      button.setAttribute('aria-label', event.id + ' 상세');
+      button.addEventListener('click', () => {
+        openId = event.id;
+        detailBox.textContent = '';
+        detailBox.appendChild(eventDetail(event));
+      });
+      li.appendChild(button);
+      list.appendChild(li);
+    }
+  }
+  for (const f of [kindFilter, appFilter, accessFilter]) f.select.addEventListener('change', draw);
+  draw();
+  return root;
+}
+
 export function createStudentView() {
   return {
     renderIdentity(input) { return identityView(input); },
     renderDecision(input) { return decisionView(input); },
-    renderEvents() { return '학생 구현 대기: 본인 접속·XDR 기록을 연결하세요.'; },
+    renderEvents(input) { return eventsView(input); },
     renderStatus() { return '학생 구현 대기: 기기·세션·알림과 연결 점검 상태를 구분하세요.'; },
     renderVulnerabilities() { return '학생 구현 대기: 정확한 설치 버전·OSV 출처·조회 시각·부분 결과·조회 실패를 구분하세요.'; },
     renderAiConnection() { return '학생 구현 대기: 모델 응답 점검과 실제 사건 설명을 구분하고 AI 오류·취소·수동 복구를 안내하세요.'; },
