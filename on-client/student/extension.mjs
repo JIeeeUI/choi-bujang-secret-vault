@@ -746,13 +746,99 @@ function actionView(input) {
   return root;
 }
 
+// ---- 20단계: 사용 라이브러리와 취약점 정보 대조 ----
+const VULN_OVERALL = Object.freeze({
+  complete: '모두 조회(complete)',
+  partial: '일부 조회 실패(partial)',
+  not_checked: '아직 조회 안 함(not_checked)',
+  not_configured: '조회 준비 미완료(not_configured)',
+  unverifiable: 'lock 파일 확인 불가(unverifiable)',
+});
+const VULN_PACKAGE = Object.freeze({
+  known_vulnerabilities: '알려진 항목 있음(known_vulnerabilities)',
+  none_found: '알려진 항목 없음(none_found)',
+  unverifiable: '조회 확인 불가(unverifiable)',
+});
+
+function vulnerabilitiesView(input) {
+  const v = input && typeof input === 'object' ? input : {};
+  // 호출할 때마다 새로 그려, 오류·조회 중·새 결과에서 이전 표가 현재 결과처럼 남지 않게 합니다.
+  const root = node('div', '', 'student-vulnerabilities-view');
+  root.appendChild(node('h3', '설치 패키지 취약점 대조(OSV)'));
+  root.appendChild(node('p', '연결 상태: ' + modeText(v.mode), 'vuln-mode'));
+  root.dataset.status = String(v.status);
+  if (v.status === 'loading') {
+    root.appendChild(node('p', '조회 중', 'vuln-loading'));
+    root.appendChild(node('p', '이전 결과는 현재 결과가 아니므로 표시하지 않습니다.', 'vuln-note'));
+    return root;
+  }
+  if (v.status === 'error') {
+    const message = v.error && v.error.message ? safeText(v.error.message) : '원인을 확인할 수 없습니다';
+    root.appendChild(node('p', '조회 실패: ' + message, 'vuln-error'));
+    root.appendChild(node('p', '조회 실패는 취약점이 없다는 뜻이 아닙니다. 다시 조회는 직접 버튼을 눌러 실행하세요. 이전 표는 현재 결과가 아니므로 표시하지 않습니다.', 'vuln-note'));
+    return root;
+  }
+  if (v.status !== 'ok' || !v.data || typeof v.data !== 'object') {
+    root.appendChild(node('p', '조회 전', 'vuln-idle'));
+    root.appendChild(node('p', '아직 조회하지 않았습니다. 조회하지 않은 것은 취약점이 없다는 뜻이 아닙니다.', 'vuln-note'));
+    return root;
+  }
+
+  const d = v.data;
+  const overall = Object.prototype.hasOwnProperty.call(VULN_OVERALL, d.status) ? VULN_OVERALL[d.status] : '확인 불가(' + safeText(d.status) + ')';
+  root.appendChild(node('p', '전체 조회 상태: ' + overall, 'vuln-overall'));
+  const pick = (x) => (x === undefined || x === null || x === '' ? '확인 불가' : safeText(x));
+  root.appendChild(node('p', 'lockfileVersion: ' + pick(d.lockfileVersion), 'vuln-lock-version'));
+  root.appendChild(node('p', 'lockfileHash: ' + pick(d.lockfileHash), 'vuln-lock-hash'));
+  root.appendChild(node('p', '확인 시각: ' + pick(d.checkedAt), 'vuln-checked-at'));
+  if (d.status === 'partial') root.appendChild(node('p', '일부 패키지만 조회했습니다. 조회하지 못한 패키지는 취약점이 없다는 뜻이 아닙니다. 이미 받은 취약점 ID는 지우지 않고 보여 줍니다.', 'vuln-note'));
+  if (d.status === 'not_checked' || d.status === 'not_configured' || d.status === 'unverifiable') {
+    root.appendChild(node('p', '이 상태는 "취약점 없음"이 아닙니다. 조회하지 않았거나 확인할 수 없습니다.', 'vuln-note'));
+  }
+  const packages = Array.isArray(d.packages) ? d.packages : [];
+  if (packages.length === 0) {
+    root.appendChild(node('p', '표시할 패키지 결과가 없습니다. 이것은 취약점이 없다는 뜻이 아닙니다.', 'vuln-empty'));
+    return root;
+  }
+  const list = node('ul', '', 'vuln-packages');
+  for (const p of packages) {
+    if (!p || typeof p !== 'object') continue;
+    const row = node('li', '', 'vuln-row');
+    row.setAttribute('data-student-package-name', String(p.name));
+    row.setAttribute('data-student-package-version', String(p.version));
+    const label = Object.prototype.hasOwnProperty.call(VULN_PACKAGE, p.status) ? VULN_PACKAGE[p.status] : '조회 확인 불가(' + safeText(p.status) + ')';
+    row.appendChild(node('strong', safeText(p.name) + ' ' + safeText(p.version), 'vuln-name'));
+    row.appendChild(node('p', '설치된 정확한 버전: ' + safeText(p.version), 'vuln-version'));
+    row.appendChild(node('p', '상태: ' + label, 'vuln-status'));
+    row.appendChild(node('p', '출처: ' + pick(p.source) + ' · 확인 시각: ' + pick(p.checkedAt), 'vuln-source'));
+    const vulns = Array.isArray(p.vulnerabilities) ? p.vulnerabilities : [];
+    if (p.status === 'unverifiable') {
+      row.appendChild(node('p', vulns.length > 0 ? '일부 확인·전체 조회 확인 불가' : '조회를 확인할 수 없습니다. 취약점이 없다는 뜻이 아닙니다.', 'vuln-unverifiable'));
+    }
+    if (vulns.length > 0) {
+      const ul = node('ul', '', 'vuln-ids');
+      for (const item of vulns) {
+        const id = item && typeof item === 'object' ? item.id : item;
+        const modified = item && typeof item === 'object' ? item.modified : undefined;
+        ul.appendChild(node('li', '취약점 ID: ' + pick(id) + ' · 수정 시각: ' + pick(modified), 'vuln-id'));
+      }
+      row.appendChild(ul);
+    } else if (p.status === 'none_found') {
+      row.appendChild(node('p', '이 조회 시각 기준으로 알려진 항목이 없습니다.', 'vuln-none'));
+    }
+    list.appendChild(row);
+  }
+  root.appendChild(list);
+  return root;
+}
+
 export function createStudentView() {
   return {
     renderIdentity(input) { return identityView(input); },
     renderDecision(input) { return decisionView(input); },
     renderEvents(input) { return eventsView(input); },
     renderStatus(input) { return statusView(input); },
-    renderVulnerabilities() { return '학생 구현 대기: 정확한 설치 버전·OSV 출처·조회 시각·부분 결과·조회 실패를 구분하세요.'; },
+    renderVulnerabilities(input) { return vulnerabilitiesView(input); },
     renderAiConnection(input) { return aiConnectionView(input); },
     renderExplanation(input) { return explanationView(input); },
     renderAction(input) { return actionView(input); },
