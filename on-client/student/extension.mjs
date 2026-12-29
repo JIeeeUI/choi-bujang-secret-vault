@@ -654,6 +654,98 @@ function explanationView(input) {
   return root;
 }
 
+// ---- 19단계: AI 조치 제안과 서버 처리 결과 ----
+// 제안·사람 확인·서버 접수(ACK)·연동 시스템 효과 관측을 서로 다른 문장으로 구분합니다.
+// 확인 티켓·확인 번호는 입력에 없으므로 만들거나 저장하지 않고, 실행 버튼도 만들지 않습니다.
+const ACTION_STATUS = Object.freeze({
+  idle: '아직 미실행(idle)',
+  loading: '불러오는 중(loading)',
+  executing: '서버에 전달 중(executing)',
+  prepared: '준비됨·미실행(prepared)',
+  pending: '서버 접수·처리 중(pending)',
+  succeeded: '효과 확인(succeeded)',
+  denied: '거절(denied)',
+  failed: '실패(failed)',
+  unknown: '결과 불명(unknown)',
+  error: '요청 처리 안 됨(error)',
+  expired: '확인 기한 지남(expired)',
+});
+
+function actionView(input) {
+  const v = input && typeof input === 'object' ? input : {};
+  const event = v.event && typeof v.event === 'object' ? v.event : null;
+  const target = v.target && typeof v.target === 'object' ? v.target : null;
+  const receipt = v.receipt && typeof v.receipt === 'object' ? v.receipt : null;
+  const observation = v.observation && typeof v.observation === 'object' ? v.observation : null;
+  // 호출할 때마다 새로 그려, 다시 불러오거나 다른 기록을 고른 뒤 이전 조치 표시가 남지 않게 합니다.
+  const root = node('div', '', 'student-action-view');
+  root.appendChild(node('h3', 'AI 조치 제안과 서버 처리 결과'));
+  root.dataset.status = String(v.status);
+
+  let status = Object.prototype.hasOwnProperty.call(ACTION_STATUS, v.status) ? v.status : 'unknown';
+  // 효과 관측(effectApplied: true)이 없으면 succeeded 를 성공으로 쓰지 않고 결과 불명으로 다룹니다.
+  if (status === 'succeeded' && !(observation && observation.effectApplied === true)) status = 'unknown';
+  const label = Object.prototype.hasOwnProperty.call(ACTION_STATUS, v.status) || v.status === undefined ? ACTION_STATUS[status] : ACTION_STATUS.unknown + ' · 받은 값: ' + safeText(v.status);
+  root.appendChild(node('p', '상태: ' + label, 'action-status'));
+
+  if (status === 'idle') {
+    root.appendChild(node('p', '조치를 준비하거나 실행하지 않았습니다.', 'action-note'));
+    root.appendChild(node('p', '지금 기록에는 연동 시스템이 지원하는 조치가 없어 「조치 준비」 버튼이 나오지 않는 것이 정상입니다.', 'action-normal'));
+  } else if (status === 'loading') {
+    root.appendChild(node('p', '조치 상태를 불러오는 중입니다. 결과가 아직 없습니다.', 'action-note'));
+  } else if (status === 'prepared') {
+    root.appendChild(node('p', '준비만 됐으며 아직 실행하지 않았습니다. 실제 대상과 조치를 사람이 확인해야 합니다.', 'action-note'));
+    root.appendChild(node('p', '확인 기한: ' + (v.confirmationExpiresAt ? safeText(v.confirmationExpiresAt) : '확인 불가'), 'action-expires'));
+    root.appendChild(node('p', '실행은 제공 화면의 「대상과 조치를 확인했으며 집행합니다」 버튼으로 합니다. 이 칸에는 실행 버튼이 없습니다.', 'action-guide'));
+  } else if (status === 'executing') {
+    root.appendChild(node('p', '서버에 요청을 전달하는 중입니다. 결과가 아직 확인되지 않았습니다.', 'action-note'));
+  } else if (status === 'pending') {
+    root.appendChild(node('p', '서버가 요청을 받아 처리 중입니다. 서버가 받았다는 확인(ACK)은 효과가 확인된 것이 아닙니다. 아직 끝나지 않았고 결과가 확인되지 않았습니다.', 'action-note'));
+    root.appendChild(node('p', '결과는 제공 화면의 「연동 시스템 결과만 재조회」 버튼으로 직접 다시 확인하세요.', 'action-guide'));
+  } else if (status === 'succeeded') {
+    root.appendChild(node('p', '연동 시스템이 효과를 확인했습니다.', 'action-note'));
+    root.appendChild(node('p', '관측 시각: ' + (observation.observedAt ? safeText(observation.observedAt) : '확인 불가'), 'action-observed-at'));
+    root.appendChild(node('p', 'effectApplied: true', 'action-effect'));
+  } else if (status === 'denied') {
+    root.appendChild(node('p', '연동 시스템이 요청을 거절했습니다. 효과는 적용되지 않았습니다.', 'action-note'));
+  } else if (status === 'failed') {
+    root.appendChild(node('p', '연동 시스템에서 처리에 실패했습니다. 효과가 적용됐다고 보지 않습니다.', 'action-note'));
+  } else if (status === 'unknown') {
+    root.appendChild(node('p', '결과를 알 수 없습니다. 효과가 없었다고도, 성공했다고도 판단하지 마세요. 제공 화면의 「연동 시스템 결과만 재조회」로 결과만 다시 확인하세요.', 'action-note'));
+  } else if (status === 'expired') {
+    root.appendChild(node('p', '확인 기한이 지났습니다. 실행되지 않았으며 조치를 다시 준비해야 합니다.', 'action-note'));
+  } else if (status === 'error') {
+    const code = v.error && v.error.code ? safeText(v.error.code) : '확인 불가';
+    const message = v.error && v.error.message ? safeText(v.error.message) : '메시지 없음';
+    root.appendChild(node('p', '요청이 처리되지 않았습니다. 오류 코드: ' + code, 'action-error-code'));
+    root.appendChild(node('p', '오류 메시지: ' + message, 'action-error-message'));
+    root.appendChild(node('p', '효과가 적용됐다고 보지 않습니다.', 'action-note'));
+  }
+
+  if (v.message && status !== 'error') root.appendChild(node('p', '서버 메시지: ' + safeText(v.message), 'action-message'));
+
+  // 입력에 있는 값만 글자로 보여 줍니다. 없는 값은 만들지 않습니다.
+  const rows = [];
+  if (event && event.id !== undefined) rows.push('사건 ID: ' + event.id);
+  if (event && Array.isArray(event.evidence) && event.evidence.length > 0) rows.push('근거 ID: ' + event.evidence.map((e) => e && e.id).filter(Boolean).join(', '));
+  if (v.actionId) rows.push('조치: ' + safeText(v.actionId));
+  if (target && target.id !== undefined) rows.push('실제 대상: ' + safeText(target.id) + (target.generation !== undefined ? ' (generation ' + safeText(target.generation) + ')' : ''));
+  if (receipt && receipt.requestId) rows.push('요청 ID: ' + safeText(receipt.requestId));
+  if (receipt && receipt.receiptId) rows.push('접수증 ID: ' + safeText(receipt.receiptId));
+  if (receipt && receipt.version !== undefined) rows.push('버전: ' + safeText(receipt.version));
+  if (rows.length > 0) {
+    const ul = node('ul', '', 'action-details');
+    for (const row of rows) ul.appendChild(node('li', row));
+    root.appendChild(ul);
+  }
+
+  if (status !== 'error' && event && event.id !== undefined && receipt && receipt.requestId) {
+    root.setAttribute('data-student-action-event', String(event.id));
+    root.setAttribute('data-student-action-request', String(receipt.requestId));
+  }
+  return root;
+}
+
 export function createStudentView() {
   return {
     renderIdentity(input) { return identityView(input); },
@@ -663,6 +755,6 @@ export function createStudentView() {
     renderVulnerabilities() { return '학생 구현 대기: 정확한 설치 버전·OSV 출처·조회 시각·부분 결과·조회 실패를 구분하세요.'; },
     renderAiConnection(input) { return aiConnectionView(input); },
     renderExplanation(input) { return explanationView(input); },
-    renderAction() { return '학생 구현 대기: 현재 사건·조치·실제 대상·사람 확인·ACK와 원천 효과·unknown을 구분하세요.'; },
+    renderAction(input) { return actionView(input); },
   };
 }
